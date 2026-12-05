@@ -2,6 +2,12 @@
 
 This summarizes completed project stages, not every Git commit.
 
+## Stage 5 — `np` image registry (in progress)
+
+- Created the private `np` ECR repository in `us-east-2` with immutable tags,
+  AES-256 encryption, and scan-on-push.
+- Built and smoke-tested a `linux/amd64` backend image before publishing.
+
 ## Stage 4 — Local backend container (complete)
 
 - Added a Python 3.12 Docker image for the FastAPI backend and a build-context

@@ -6,7 +6,7 @@
 | 2 | DynamoDB model and holdings CRUD from a local API | Complete |
 | 3 | Latest external market quotes | Complete |
 | 4 | Containerize the backend and test locally | Complete |
-| 5 | Push the backend image to an `np` Amazon ECR repository | Planned |
+| 5 | Push the backend image to an `np` Amazon ECR repository | In progress |
 | 6 | Deploy the backend to `np` Amazon EKS, then compare with GKE | Planned |
 | 7 | Build the React/TypeScript/Vite frontend | Planned |
 | 8 | CI/CD and production hardening | Planned |

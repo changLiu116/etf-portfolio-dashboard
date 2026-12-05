@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$HOME/.local/bin:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
+
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ -n "$(git -C "$repo_root" status --porcelain)" ]]; then
+  echo "Commit or discard local changes before tagging an ECR image." >&2
+  exit 1
+fi
+region="${AWS_REGION:-us-east-2}"
+repository="etf-portfolio-dashboard/np/backend"
+revision="$(git -C "$repo_root" rev-parse --short=12 HEAD)"
+tag="sha-$revision"
+account_id="$(aws sts get-caller-identity --query Account --output text --region "$region")"
+registry="$account_id.dkr.ecr.$region.amazonaws.com"
+image="$registry/$repository:$tag"
+
+aws ecr describe-repositories --repository-names "$repository" --region "$region" >/dev/null
+if digest="$(aws ecr describe-images --repository-name "$repository" \
+  --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' \
+  --output text --region "$region" 2>/dev/null)"; then
+  printf 'Already present: %s\nDigest: %s\n' "$image" "$digest"
+  exit 0
+fi
+aws ecr get-login-password --region "$region" | docker login --username AWS --password-stdin "$registry" >/dev/null
+
+docker buildx build --platform linux/amd64 --load \
+  --label "org.opencontainers.image.revision=$revision" \
+  -t "$image" "$repo_root/backend"
+docker push "$image"
+
+digest="$(aws ecr describe-images --repository-name "$repository" \
+  --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' \
+  --output text --region "$region")"
+printf 'Pushed %s\nDigest: %s\n' "$image" "$digest"

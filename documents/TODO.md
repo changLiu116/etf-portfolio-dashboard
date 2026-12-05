@@ -2,8 +2,8 @@
 
 ## Next: Stage 5 ECR
 
-- [ ] Design the `np` ECR repository and image tagging scheme.
-- [ ] Push a verified backend image after reviewing AWS costs and permissions.
+- [x] Design the `np` ECR repository and immutable commit tagging scheme.
+- [ ] Push the verified amd64 backend image and record its digest.
 - [ ] Prepare `np` deployment configuration that injects `TWELVE_DATA_API_KEY`
       from Secrets Manager without storing its value in Git or the image.
 

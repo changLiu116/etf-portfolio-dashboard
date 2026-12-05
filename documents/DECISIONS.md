@@ -20,6 +20,7 @@ new requirements change its assumptions.
 | Daily-close charts first | The requested date ranges can share one daily series; minute-level charts are deferred. |
 | Defer historical prices to Phase 2 | Finish the current latest-quote integration and proceed to backend containerization. |
 | `us-east-2` for the development table | The current AWS Free Plan project is assigned to that region. |
+| Private `np` ECR repository with immutable commit tags | Keeps the first AWS image separate from production and makes deployed artifacts identifiable. |
 | Temporary AWS Console login credentials | Avoids long-lived access keys in source code or Git. |
 
 The table currently uses `PORTFOLIO#default`; moving to generated portfolio
