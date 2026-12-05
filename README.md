@@ -1,8 +1,11 @@
 # ETF Portfolio Dashboard
 
 A learning project for building an ETF portfolio dashboard with a React
-frontend and a Python/FastAPI backend. The project is being developed in small
-stages; currently, only the Stage 1 backend foundation is present.
+frontend and a Python/FastAPI backend. Stages 1 and 2 are complete; Stage 3
+will integrate market data.
+
+Project plans, requirements, decisions, and progress are in the
+[documents folder](documents/README.md).
 
 ## Stage 1: local Python API
 
