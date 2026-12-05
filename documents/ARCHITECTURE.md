@@ -92,6 +92,18 @@ The published Stage 5 artifact is
 It is stored in account `675474619679`. Stage 6 will deploy this digest to
 `np`; the image is not yet running in AWS.
 
+## Backend CI and image publishing
+
+GitHub Actions runs backend Python tests only for published GitHub Releases
+whose name and tag both start with `np.v`. Publishing such a release runs
+tests, builds and smoke-tests a `linux/amd64` image,
+and, if the release commit is on `main`, publishes it tagged with the release
+tag. GitHub OIDC will give the publishing job temporary AWS credentials. Its
+planned IAM role trusts only this repository's `np.v*` tags and can write only
+to the `np` repository. The trust and permission policies are versioned in
+`infrastructure/aws/np/ci/`; the AWS provider and role have not been created.
+EKS rollout remains a separate Stage 6 operation.
+
 ## Market quote cache and request flow
 
 `GET /holdings` first queries the portfolio's holding items. For each distinct
