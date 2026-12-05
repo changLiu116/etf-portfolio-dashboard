@@ -1,6 +1,19 @@
 # TODO
 
-## Next: Stage 3 daily price history
+## Next: Stage 5 ECR
+
+- [ ] Design the `np` ECR repository and image tagging scheme.
+- [ ] Push a verified backend image after reviewing AWS costs and permissions.
+- [ ] Prepare `np` deployment configuration that injects `TWELVE_DATA_API_KEY`
+      from Secrets Manager without storing its value in Git or the image.
+
+## Completed: Stage 4 backend container
+
+- [x] Add a Python 3.12 backend image and exclude secrets from its build context.
+- [x] Build and run the image locally; verify `/health` and a holdings request.
+- [x] Document the writable AWS login cache mount needed for token refresh.
+
+## Phase 2: historical market data
 
 - [ ] Define the daily history API response and date-range behavior.
 - [ ] Add Twelve Data daily time-series retrieval and failure handling.
@@ -8,7 +21,7 @@
       the same daily series.
 - [ ] Measure credit use before choosing a historical cache format.
 
-## Remaining Stage 3 work
+## Later portfolio work
 
 - [ ] Calculate values only where quantity and usable quotes exist.
 - [ ] Add CAD/USD conversion only after selecting a reliable FX source.
