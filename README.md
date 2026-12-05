@@ -232,3 +232,7 @@ and ECR digest for the later `np` deployment. Running it again for the same
 commit reports the existing image without replacing it. Neither the Twelve
 Data API key nor AWS credentials are included in the image. ECR storage may
 incur charges beyond the AWS Free Tier allowance.
+
+The first `np` image was published as `sha-3b5487e701a4` at digest
+`sha256:0362a2a69b4c193755f9d5baf717711f74bcecc47aadb349ccf7db8e660515dc`.
+This image has been pulled and tested locally; deployment to EKS is Stage 6.
