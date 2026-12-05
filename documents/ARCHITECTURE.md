@@ -77,6 +77,21 @@ Git or the image. DynamoDB access will use the workload's IAM role rather than
 a stored AWS access key. Production will use the same application variable
 with separate production resources.
 
+## `np` image registry
+
+The private ECR repository `etf-portfolio-dashboard/np/backend` is in
+`us-east-2`. It uses immutable tags, AES-256 encryption, and scan-on-push.
+Stage 5 builds the backend as `linux/amd64` and tags it with the source Git
+commit. The ECR image digest, not a mutable `latest` tag, will identify the
+artifact for deployment. The registry stores image layers only; runtime API
+keys and AWS credentials remain outside the image.
+
+The published Stage 5 artifact is
+`sha-3b5487e701a4` with digest
+`sha256:0362a2a69b4c193755f9d5baf717711f74bcecc47aadb349ccf7db8e660515dc`.
+It is stored in account `675474619679`. Stage 6 will deploy this digest to
+`np`; the image is not yet running in AWS.
+
 ## Market quote cache and request flow
 
 `GET /holdings` first queries the portfolio's holding items. For each distinct

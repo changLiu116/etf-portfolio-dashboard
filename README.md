@@ -215,3 +215,25 @@ container access to your AWS credentials, so stop it after testing. The
 `/health` route checks the API process; holdings requests also require valid
 AWS credentials. The image uses the official Python image from Amazon ECR
 Public, which is also suitable when Docker Hub is unavailable.
+
+## Stage 5: publish the `np` backend image
+
+The private ECR repository is `etf-portfolio-dashboard/np/backend` in
+`us-east-2`. First sign in to your AWS account with
+`aws login --region us-east-2` (this project's AWS CLI login method). Then use
+a clean, committed checkout and run:
+
+```bash
+./backend/scripts/push_ecr_np.sh
+```
+
+The script builds for `linux/amd64`, signs Docker in to this account's ECR
+registry, and pushes an immutable `sha-<commit>` tag. It prints the image URI
+and ECR digest for the later `np` deployment. Running it again for the same
+commit reports the existing image without replacing it. Neither the Twelve
+Data API key nor AWS credentials are included in the image. ECR storage may
+incur charges beyond the AWS Free Tier allowance.
+
+The first `np` image was published as `sha-3b5487e701a4` at digest
+`sha256:0362a2a69b4c193755f9d5baf717711f74bcecc47aadb349ccf7db8e660515dc`.
+This image has been pulled and tested locally; deployment to EKS is Stage 6.

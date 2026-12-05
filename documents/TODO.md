@@ -1,11 +1,16 @@
 # TODO
 
-## Next: Stage 5 ECR
+## Next: Stage 6 `np` deployment
 
-- [ ] Design the `np` ECR repository and image tagging scheme.
-- [ ] Push a verified backend image after reviewing AWS costs and permissions.
+- [ ] Design `np` EKS infrastructure, networking, workload IAM, and deployment manifests.
 - [ ] Prepare `np` deployment configuration that injects `TWELVE_DATA_API_KEY`
       from Secrets Manager without storing its value in Git or the image.
+- [ ] Deploy the published image by digest and verify `/health` and holdings.
+
+## Completed: Stage 5 ECR
+
+- [x] Create the `np` ECR repository with immutable commit tags.
+- [x] Push the verified amd64 image and record its digest.
 
 ## Completed: Stage 4 backend container
 
