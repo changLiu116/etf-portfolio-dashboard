@@ -35,3 +35,22 @@ class HoldingResponse(HoldingCreate):
     created_at: datetime
     updated_at: datetime
 
+
+class MarketQuoteResponse(BaseModel):
+    """A provider price and the time it was observed and cached."""
+
+    symbol: str
+    exchange: str
+    currency: str
+    price: Decimal
+    timestamp: int
+    source: str
+    fetched_at: datetime
+
+
+class HoldingWithQuoteResponse(HoldingResponse):
+    """A stored holding with optional latest market data."""
+
+    market_quote: MarketQuoteResponse | None = None
+    quote_status: Literal["cached", "refreshed", "stale", "unavailable", "unsupported_market"]
+

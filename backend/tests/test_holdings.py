@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.holdings import get_holding_repository
+from app.api.holdings import get_holding_quote_service, get_holding_repository
 from app.main import app
 from app.models.holding import HoldingCreate, HoldingResponse
 
@@ -31,6 +31,14 @@ class InMemoryHoldingRepository:
 
     def list(self) -> list[HoldingResponse]:
         return list(self.holdings.values())
+
+    def has_duplicate(self, holding: HoldingCreate, exclude_id: str | None = None) -> bool:
+        return any(
+            item.holding_id != exclude_id
+            and (item.ticker, item.exchange, (item.account or "").casefold())
+            == (holding.ticker, holding.exchange, (holding.account or "").casefold())
+            for item in self.holdings.values()
+        )
 
     def get(self, holding_id: str) -> HoldingResponse | None:
         return self.holdings.get(holding_id)
@@ -60,6 +68,14 @@ class InMemoryHoldingRepository:
 def client() -> TestClient:
     repository = InMemoryHoldingRepository()
     app.dependency_overrides[get_holding_repository] = lambda: repository
+    class QuoteService:
+        def validate_instrument(self, holding: HoldingCreate) -> bool:
+            return holding.ticker != "INVALID"
+
+        def enrich(self, holdings: list[HoldingResponse]) -> list[dict]:
+            return [{**item.model_dump(exclude_none=True), "quote_status": "unsupported_market"} for item in holdings]
+
+    app.dependency_overrides[get_holding_quote_service] = lambda: QuoteService()
 
     with TestClient(app) as test_client:
         yield test_client
@@ -89,7 +105,7 @@ def test_holding_crud_without_private_position_fields(client: TestClient) -> Non
 
     list_response = client.get("/holdings")
     assert list_response.status_code == 200
-    assert list_response.json() == [created]
+    assert list_response.json() == [{**created, "quote_status": "unsupported_market"}]
 
     get_response = client.get(f"/holdings/{holding_id}")
     assert get_response.status_code == 200
@@ -144,3 +160,20 @@ def test_missing_holding_returns_not_found(client: TestClient) -> None:
         == 404
     )
     assert client.delete(f"/holdings/{missing_id}").status_code == 404
+
+
+def test_rejects_unknown_instrument_and_duplicate_in_same_account(client: TestClient) -> None:
+    unknown = client.post("/holdings", json={"ticker": "INVALID", "exchange": "NASDAQ", "currency": "USD"})
+    assert unknown.status_code == 422
+
+    holding = {"ticker": "VTI", "exchange": "NYSE ARCA", "currency": "USD", "account": "Wealthsimple"}
+    assert client.post("/holdings", json=holding).status_code == 201
+    assert client.post("/holdings", json={**holding, "account": "wealthsimple"}).status_code == 409
+    assert client.post("/holdings", json={**holding, "account": "Coinbase"}).status_code == 201
+
+    existing_id = client.get("/holdings").json()[0]["holding_id"]
+    invalid_update = client.put(
+        f"/holdings/{existing_id}",
+        json={**holding, "ticker": "INVALID"},
+    )
+    assert invalid_update.status_code == 422

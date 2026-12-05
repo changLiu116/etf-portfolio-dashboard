@@ -1,8 +1,8 @@
 # ETF Portfolio Dashboard
 
-A learning project for building an ETF portfolio dashboard with a React
-frontend and a Python/FastAPI backend. Stages 1 and 2 are complete; Stage 3
-will integrate market data.
+An ETF and stock portfolio dashboard with a planned React frontend and a
+Python/FastAPI backend. Stages 1 and 2 are complete; Stage 3 has live US quotes
+and will add daily price history next.
 
 Project plans, requirements, decisions, and progress are in the
 [documents folder](documents/README.md).
@@ -133,6 +133,44 @@ Example request body without private position information:
 }
 ```
 
-The latest market quote is intentionally not stored on a holding. It will be
-retrieved from a market-data provider in Stage 3 so the API can report its
-source, observation time, currency, and whether it is delayed.
+The latest market quote is stored separately from each holding. `GET /holdings`
+returns supported US holdings with a cached or refreshed Twelve Data quote,
+its source and timestamp, and a quote status. CAD holdings remain visible with
+`unsupported_market` until Canadian pricing is added. `GET /holdings/{id}`
+returns the stored holding without a quote.
+
+## Stage 3: local market data
+
+Create a local API-key file from the example, then add your Twelve Data Basic
+key. The local file is ignored by Git; never commit the key:
+
+```bash
+cp -n backend/.env.example backend/.env.local
+```
+
+Set `TWELVE_DATA_API_KEY` inside `backend/.env.local`, then start the backend
+from the repository root:
+
+```bash
+./backend/run-local.sh
+```
+
+The script loads the local file and starts Uvicorn with the existing virtual
+environment. To inspect a different development portfolio, set its ID when
+starting the script:
+
+```bash
+PORTFOLIO_ID=my-test-portfolio ./backend/run-local.sh
+```
+
+Creating a holding checks Twelve Data's symbol catalog for the exact ticker,
+exchange, currency, and ETF or common-stock type. This consumes provider
+allowance. A duplicate instrument in the same portfolio and account returns
+`409`; the same instrument in a different account is allowed. The first
+`GET /holdings` for a supported US symbol fetches its quote, and later requests
+reuse the DynamoDB cache until a refresh is due. Quotes are refreshed on demand
+after two hours during weekday US market hours. The response includes the
+provider timestamp and `quote_status` (`refreshed`, `cached`, `stale`,
+`unavailable`, or `unsupported_market`).
+
+Daily historical charts are planned next and are not available yet.

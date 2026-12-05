@@ -1,13 +1,21 @@
 """HTTP routes for ETF holdings."""
 
+from functools import lru_cache
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.core.config import Settings, get_settings
-from app.models.holding import HoldingCreate, HoldingResponse
-from app.repositories.holdings import HoldingRepository
+from app.models.holding import HoldingCreate, HoldingResponse, HoldingWithQuoteResponse
+from app.repositories.holdings import (
+    DuplicateHoldingError,
+    HoldingConflictError,
+    HoldingRepository,
+)
+from app.repositories.quotes import QuoteRepository
+from app.services.holding_quotes import HoldingQuoteService
+from app.services.twelve_data import MarketDataError, TwelveDataClient
 
 router = APIRouter(prefix="/holdings", tags=["holdings"])
 
@@ -29,6 +37,19 @@ RepositoryDependency = Annotated[
 ]
 
 
+@lru_cache
+def get_holding_quote_service(settings: Annotated[Settings, Depends(get_settings)]) -> HoldingQuoteService:
+    client = (
+        TwelveDataClient(settings.twelve_data_api_key)
+        if settings.twelve_data_api_key
+        else None
+    )
+    return HoldingQuoteService(
+        QuoteRepository(settings.dynamodb_table_name, settings.aws_region),
+        client,
+    )
+
+
 @router.post(
     "",
     response_model=HoldingResponse,
@@ -38,17 +59,35 @@ RepositoryDependency = Annotated[
 def create_holding(
     holding: HoldingCreate,
     repository: RepositoryDependency,
+    quotes: Annotated[HoldingQuoteService, Depends(get_holding_quote_service)],
 ) -> HoldingResponse:
-    return repository.create(holding)
+    if repository.has_duplicate(holding):
+        raise HTTPException(status_code=409, detail="Holding already exists in this account")
+    try:
+        if not quotes.validate_instrument(holding):
+            raise HTTPException(
+                status_code=422,
+                detail="Ticker, exchange, and currency do not match a known instrument",
+            )
+        return repository.create(holding)
+    except DuplicateHoldingError as exc:
+        raise HTTPException(status_code=409, detail="Holding already exists in this account") from exc
+    except HoldingConflictError as exc:
+        raise HTTPException(status_code=409, detail="Holding changed during this request") from exc
+    except MarketDataError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
 
 @router.get(
     "",
-    response_model=list[HoldingResponse],
+    response_model=list[HoldingWithQuoteResponse],
     response_model_exclude_none=True,
 )
-def list_holdings(repository: RepositoryDependency) -> list[HoldingResponse]:
-    return repository.list()
+def list_holdings(
+    repository: RepositoryDependency,
+    quotes: Annotated[HoldingQuoteService, Depends(get_holding_quote_service)],
+) -> list[dict]:
+    return quotes.enrich(repository.list())
 
 
 @router.get(
@@ -75,8 +114,28 @@ def update_holding(
     holding_id: UUID,
     holding: HoldingCreate,
     repository: RepositoryDependency,
+    quotes: Annotated[HoldingQuoteService, Depends(get_holding_quote_service)],
 ) -> HoldingResponse:
-    updated_holding = repository.update(str(holding_id), holding)
+    existing = repository.get(str(holding_id))
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Holding not found")
+    if (existing.ticker, existing.exchange, existing.currency) != (
+        holding.ticker, holding.exchange, holding.currency
+    ):
+        try:
+            if not quotes.validate_instrument(holding):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Ticker, exchange, and currency do not match a known instrument",
+                )
+        except MarketDataError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    try:
+        updated_holding = repository.update(str(holding_id), holding)
+    except DuplicateHoldingError as exc:
+        raise HTTPException(status_code=409, detail="Holding already exists in this account") from exc
+    except HoldingConflictError as exc:
+        raise HTTPException(status_code=409, detail="Holding changed during this request") from exc
     if updated_holding is None:
         raise HTTPException(status_code=404, detail="Holding not found")
     return updated_holding
@@ -87,7 +146,10 @@ def delete_holding(
     holding_id: UUID,
     repository: RepositoryDependency,
 ) -> Response:
-    if not repository.delete(str(holding_id)):
-        raise HTTPException(status_code=404, detail="Holding not found")
+    try:
+        if not repository.delete(str(holding_id)):
+            raise HTTPException(status_code=404, detail="Holding not found")
+    except HoldingConflictError as exc:
+        raise HTTPException(status_code=409, detail="Holding changed during this request") from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
