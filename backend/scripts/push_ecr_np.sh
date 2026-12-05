@@ -10,7 +10,11 @@ fi
 region="${AWS_REGION:-us-east-2}"
 repository="etf-portfolio-dashboard/np/backend"
 revision="$(git -C "$repo_root" rev-parse --short=12 HEAD)"
-tag="sha-$revision"
+tag="${ECR_IMAGE_TAG:-sha-$revision}"
+if [[ ! "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+  echo "Invalid ECR image tag: $tag" >&2
+  exit 1
+fi
 account_id="$(aws sts get-caller-identity --query Account --output text --region "$region")"
 registry="$account_id.dkr.ecr.$region.amazonaws.com"
 image="$registry/$repository:$tag"

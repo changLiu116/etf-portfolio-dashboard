@@ -237,3 +237,20 @@ incur charges beyond the AWS Free Tier allowance.
 The first `np` image was published as `sha-3b5487e701a4` at digest
 `sha256:0362a2a69b4c193755f9d5baf717711f74bcecc47aadb349ccf7db8e660515dc`.
 This image has been pulled and tested locally; deployment to EKS is Stage 6.
+
+### Automatic `np` image publishing
+
+The GitHub Actions workflow in `.github/workflows/backend-np-ecr.yml` runs
+backend tests and a container health check for backend pull requests. Merging a
+PR does not publish an image. Once this workflow is merged into `main`, create
+a GitHub Release from a
+commit already on `main`, with both its release name and tag beginning `np.v`
+(for example, `np.v1.0.0`), then click **Publish release**. The release job
+repeats the checks, uses GitHub OIDC to assume an AWS role, and pushes an image
+tagged with the release tag. It does not deploy or restart the API on EKS.
+
+The AWS OIDC trust and ECR permission policies are versioned under
+`infrastructure/aws/np/ci/`. The trust policy permits only this repository's
+`np.v*` tags, and the role can push only to the `np` ECR repository. The AWS
+OIDC provider and role still need to be created before the first release run;
+no long-lived AWS access key is stored in GitHub.

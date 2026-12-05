@@ -7,6 +7,13 @@
       from Secrets Manager without storing its value in Git or the image.
 - [ ] Deploy the published image by digest and verify `/health` and holdings.
 
+## Backend CI follow-up
+
+- [ ] Create the AWS GitHub OIDC provider and the `np.v*` ECR publishing role.
+- [ ] Merge the CI workflow to `main` and verify PR checks.
+- [ ] Publish an `np.v*` release from `main` and verify its first OIDC-backed ECR push.
+- [ ] Add EKS rollout automation only after the `np` deployment is configured.
+
 ## Completed: Stage 5 ECR
 
 - [x] Create the `np` ECR repository with immutable commit tags.

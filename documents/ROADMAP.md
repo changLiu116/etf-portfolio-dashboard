@@ -9,7 +9,7 @@
 | 5 | Push the backend image to an `np` Amazon ECR repository | Complete |
 | 6 | Deploy the backend to `np` Amazon EKS, then compare with GKE | Planned |
 | 7 | Build the React/TypeScript/Vite frontend | Planned |
-| 8 | CI/CD and production hardening | Planned |
+| 8 | CI/CD and production hardening | In progress: backend checks and `np` ECR publishing |
 
 ## Market data scope
 

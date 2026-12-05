@@ -1,0 +1,60 @@
+name: Backend CI and np ECR
+
+on:
+  pull_request:
+    paths:
+      - backend/**
+      - .github/workflows/backend-np-ecr.yml
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request' || (github.event_name == 'release' && startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm release commit is on main
+        if: github.event_name == 'release'
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Run backend tests
+        run: |
+          python -m pip install -e './backend[dev]'
+          python -m pytest -q backend/tests
+      - name: Build and smoke-test container
+        run: |
+          docker build -t etf-portfolio-backend:ci backend
+          docker run --rm -d --name backend-smoke -p 127.0.0.1:8000:8000 etf-portfolio-backend:ci
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          docker stop backend-smoke
+
+  publish_np:
+    if: github.event_name == 'release' && startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assume np ECR publishing role
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-region: us-east-2
+          role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-ecr-publisher
+      - name: Build and publish immutable image
+        env:
+          ECR_IMAGE_TAG: ${{ github.event.release.tag_name }}
+        run: ./backend/scripts/push_ecr_np.sh
