@@ -18,7 +18,8 @@ image="$registry/$repository:$tag"
 aws ecr describe-repositories --repository-names "$repository" --region "$region" >/dev/null
 if digest="$(aws ecr describe-images --repository-name "$repository" \
   --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' \
-  --output text --region "$region" 2>/dev/null)"; then
+  --output text --region "$region" 2>/dev/null)" \
+  && [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   printf 'Already present: %s\nDigest: %s\n' "$image" "$digest"
   exit 0
 fi
@@ -32,4 +33,8 @@ docker push "$image"
 digest="$(aws ecr describe-images --repository-name "$repository" \
   --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' \
   --output text --region "$region")"
+if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  echo "ECR did not return a valid image digest for $image." >&2
+  exit 1
+fi
 printf 'Pushed %s\nDigest: %s\n' "$image" "$digest"

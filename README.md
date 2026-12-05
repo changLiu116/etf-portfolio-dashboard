@@ -219,8 +219,9 @@ Public, which is also suitable when Docker Hub is unavailable.
 ## Stage 5: publish the `np` backend image
 
 The private ECR repository is `etf-portfolio-dashboard/np/backend` in
-`us-east-2`. After authenticating with `aws login --region us-east-2`, use a
-clean, committed checkout and run:
+`us-east-2`. First sign in to your AWS account with
+`aws login --region us-east-2` (this project's AWS CLI login method). Then use
+a clean, committed checkout and run:
 
 ```bash
 ./backend/scripts/push_ecr_np.sh
