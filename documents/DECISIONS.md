@@ -15,8 +15,10 @@ new requirements change its assumptions.
 | Market quotes separate from holdings | A changing quote needs a timestamp, source, currency, and delay status. |
 | Twelve Data Basic for the first US quote integration | It supplies US-listed ETF and stock prices within the free allowance; Canadian prices remain deferred. |
 | On-demand quote refresh with a shared DynamoDB cache | Portfolio reads reuse one quote per ticker and exchange; stale quotes remain available when refresh fails. |
+| Keep `TWELVE_DATA_API_KEY` in every environment | Local development reads it from the ignored environment file; AWS deployments will supply the same variable from Secrets Manager at runtime. |
 | Holding uniqueness marker in the portfolio partition | A deterministic key and conditional transaction prevent duplicate holdings in one account while keeping the holding UUID stable. |
 | Daily-close charts first | The requested date ranges can share one daily series; minute-level charts are deferred. |
+| Defer historical prices to Phase 2 | Finish the current latest-quote integration and proceed to backend containerization. |
 | `us-east-2` for the development table | The current AWS Free Plan project is assigned to that region. |
 | Temporary AWS Console login credentials | Avoids long-lived access keys in source code or Git. |
 

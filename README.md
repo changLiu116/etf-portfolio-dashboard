@@ -1,8 +1,8 @@
 # ETF Portfolio Dashboard
 
 An ETF and stock portfolio dashboard with a planned React frontend and a
-Python/FastAPI backend. Stages 1 and 2 are complete; Stage 3 has live US quotes
-and will add daily price history next.
+Python/FastAPI backend. Stages 1–3 provide a local API, DynamoDB holdings, and
+latest US quotes. Daily price history is deferred to Phase 2.
 
 Project plans, requirements, decisions, and progress are in the
 [documents folder](documents/README.md).
@@ -173,4 +173,45 @@ after two hours during weekday US market hours. The response includes the
 provider timestamp and `quote_status` (`refreshed`, `cached`, `stale`,
 `unavailable`, or `unsupported_market`).
 
-Daily historical charts are planned next and are not available yet.
+Daily historical charts are planned for Phase 2 and are not available yet.
+
+## Stage 4: local backend container
+
+Install Docker Desktop or another Docker-compatible engine, then build the
+backend image from the repository root:
+
+```bash
+export PATH="$HOME/.docker/bin:$PATH" # if Docker Desktop is not already on PATH
+docker build -t etf-portfolio-backend:dev backend
+```
+
+For a health check without AWS credentials, run:
+
+```bash
+docker run --rm -p 8001:8000 etf-portfolio-backend:dev
+curl http://127.0.0.1:8001/health
+```
+
+Stop the container with Ctrl+C. To use holdings and quotes, first authenticate
+with `aws login --region us-east-2`, then run the container with your local API
+key file and AWS configuration:
+
+```bash
+docker run --rm -p 8001:8000 \
+  --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp \
+  --env-file backend/.env.local \
+  -e AWS_REGION=us-east-2 \
+  -v "$HOME/.aws:/tmp/.aws" \
+  etf-portfolio-backend:dev
+```
+
+If you use a named AWS profile, add `-e AWS_PROFILE=your-profile`. The image
+does not include your API key or AWS credentials; the `.dockerignore` excludes
+local configuration files from the build context. The API key enters only as a
+runtime environment variable. The AWS mount is writable because `aws login`
+may refresh its cached token under `~/.aws/login/cache`. It gives this local
+container access to your AWS credentials, so stop it after testing. The
+`/health` route checks the API process; holdings requests also require valid
+AWS credentials. The image uses the official Python image from Amazon ECR
+Public, which is also suitable when Docker Hub is unavailable.

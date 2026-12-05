@@ -60,6 +60,23 @@ so marker items do not appear in API results.
 Holding list queries now follow DynamoDB pagination. Ownership and access
 checks will be required before multiple users are supported.
 
+## Local backend container
+
+The Stage 4 Docker image installs the FastAPI package on Python 3.12 and runs
+Uvicorn as a non-root user. The build context excludes local configuration and
+credentials. At runtime, the Twelve Data key is passed from the ignored local
+environment file. Local AWS login credentials are mounted from the host;
+the login cache needs write access when a token refresh occurs. Neither secret
+is baked into the image. The local image was tested with `/health` and a
+successful `GET /holdings` request.
+
+For a future `np` deployment, the application will continue reading
+`TWELVE_DATA_API_KEY`. Deployment configuration will supply its value from an
+`np` Secrets Manager secret at runtime; the secret value will not appear in
+Git or the image. DynamoDB access will use the workload's IAM role rather than
+a stored AWS access key. Production will use the same application variable
+with separate production resources.
+
 ## Market quote cache and request flow
 
 `GET /holdings` first queries the portfolio's holding items. For each distinct
@@ -95,7 +112,7 @@ and exchange calendar are needed before scaling the backend.
 ## Planned daily price charts
 
 The `LATEST` quote item is overwritten and cannot serve historical charts.
-The next market-data increment will fetch daily OHLCV history from Twelve
+Phase 2 market-data work may fetch daily OHLCV history from Twelve
 Data's time-series API and return a daily-close series for one week, one month,
 six months, one year, and all time. These ranges are views of the same series,
 not separate stored datasets. Historical storage has not been implemented;

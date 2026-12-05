@@ -2,7 +2,15 @@
 
 This summarizes completed project stages, not every Git commit.
 
-## Stage 3 — Market quotes (in progress)
+## Stage 4 — Local backend container (complete)
+
+- Added a Python 3.12 Docker image for the FastAPI backend and a build-context
+  exclusion file for local secrets and development artifacts.
+- Built the image locally and verified `/health` and `GET /holdings` from the
+  container. Documented runtime API-key injection and AWS login cache access.
+- Moved daily historical prices to Phase 2 in the project plan.
+
+## Stage 3 — Latest market quotes (complete)
 
 - Added Twelve Data Basic integration for supported US stocks and ETFs.
 - Added local ignored API-key configuration and a backend startup script.
@@ -17,8 +25,7 @@ This summarizes completed project stages, not every Git commit.
   provider error messages.
 - Verified the live POST and GET flow with an isolated test portfolio and
   verified duplicate rejection and marker cleanup in a separate temporary one.
-- Chose daily historical charts as the next Stage 3 increment; history is not
-  implemented yet.
+- Deferred daily historical charts to Phase 2; history is not implemented yet.
 
 ## Stage 2 — DynamoDB holdings
 
