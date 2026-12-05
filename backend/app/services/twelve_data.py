@@ -11,6 +11,7 @@ from app.core.markets import canonical_exchange
 
 class MarketDataError(Exception):
     def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(message)
         self.status_code = status_code
         self.message = message
 
@@ -50,7 +51,14 @@ class TwelveDataClient:
             currency = str(data["currency"])
             returned_symbol = str(data["symbol"])
             returned_exchange = str(data["exchange"])
-            if price <= 0 or currency != "USD" or returned_symbol.upper() != symbol:
+            if (
+                not price.is_finite()
+                or price <= 0
+                or timestamp <= 0
+                or currency.upper() != "USD"
+                or returned_symbol.upper() != symbol.upper()
+                or canonical_exchange(returned_exchange.upper()) != canonical_exchange(exchange.upper())
+            ):
                 raise ValueError("Unexpected quote data")
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
             raise MarketDataError(502, "Market-data provider returned an invalid quote") from exc
@@ -87,11 +95,11 @@ class TwelveDataClient:
         matches = data.get("data")
         if not isinstance(matches, list):
             raise MarketDataError(502, "Instrument lookup returned invalid data")
-        expected_exchange = canonical_exchange(exchange)
+        expected_exchange = canonical_exchange(exchange.upper())
         return any(
             isinstance(item, dict)
-            and str(item.get("symbol", "")).upper() == symbol
-            and str(item.get("exchange", "")).upper() == expected_exchange
+            and str(item.get("symbol", "")).upper() == symbol.upper()
+            and canonical_exchange(str(item.get("exchange", "")).upper()) == expected_exchange
             and str(item.get("currency", "")).upper() == currency
             and item.get("instrument_type") in {"ETF", "Common Stock"}
             for item in matches

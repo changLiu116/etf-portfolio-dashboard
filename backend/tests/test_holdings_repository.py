@@ -104,3 +104,24 @@ def test_transaction_conflict_retries_with_same_request_token() -> None:
     first, second = client.transact_write_items.call_args_list
     assert first.kwargs["ClientRequestToken"] == second.kwargs["ClientRequestToken"]
 
+
+def test_transaction_error_follows_action_order() -> None:
+    resource = Mock()
+    client = Mock()
+    client.transact_write_items.side_effect = ClientError(
+        {
+            "Error": {"Code": "TransactionCanceledException", "Message": "cancelled"},
+            "CancellationReasons": [{"Code": "ConditionalCheckFailed"}, {"Code": "None"}],
+        },
+        "TransactWriteItems",
+    )
+    with patch("app.repositories.holdings.boto3.resource", return_value=resource), patch(
+        "app.repositories.holdings.boto3.client", return_value=client
+    ):
+        repository = HoldingRepository("test-table", "us-east-2", "default")
+
+    marker = {"Put": {"Item": {"SK": {"S": "HOLDING_IDENTITY#hash"}}}}
+    holding = {"Put": {"Item": {"SK": {"S": "HOLDING#uuid"}}}}
+    with pytest.raises(DuplicateHoldingError):
+        repository._transact([marker, holding])
+

@@ -2,7 +2,9 @@
 
 from io import BytesIO
 
-from app.services.twelve_data import TwelveDataClient
+import pytest
+
+from app.services.twelve_data import MarketDataError, TwelveDataClient
 
 
 def test_quote_uses_provider_timestamp_and_currency(monkeypatch) -> None:
@@ -36,3 +38,15 @@ def test_instrument_lookup_requires_exact_symbol_exchange_and_currency(monkeypat
     client = TwelveDataClient("test-key")
     assert client.instrument_exists("VTI", "NYSE ARCA", "USD")
     assert not client.instrument_exists("VTI", "TSX", "CAD")
+
+
+def test_quote_rejects_mismatched_exchange(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.services.twelve_data.urlopen",
+        lambda request, timeout: BytesIO(
+            b'{"symbol":"VTI","exchange":"NASDAQ",'
+            b'"currency":"USD","close":"312.45","timestamp":1760000000}'
+        ),
+    )
+    with pytest.raises(MarketDataError, match="invalid quote"):
+        TwelveDataClient("test-key").quote("VTI", "NYSE ARCA")

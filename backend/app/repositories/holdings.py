@@ -183,10 +183,18 @@ class HoldingRepository:
                 )
                 return
             except ClientError as exc:
-                reasons = exc.response.get("CancellationReasons", [])
-                if len(reasons) > 1 and reasons[1].get("Code") == "ConditionalCheckFailed":
+                reasons = exc.response.get("CancellationReasons") or []
+                failed_actions = [
+                    action for action, reason in zip(actions, reasons)
+                    if reason.get("Code") == "ConditionalCheckFailed"
+                ]
+                if any(
+                    "Put" in action
+                    and action["Put"].get("Item", {}).get("SK", {}).get("S", "").startswith("HOLDING_IDENTITY#")
+                    for action in failed_actions
+                ):
                     raise DuplicateHoldingError() from exc
-                if reasons and reasons[0].get("Code") == "ConditionalCheckFailed":
+                if failed_actions:
                     raise HoldingConflictError() from exc
                 if any(reason.get("Code") == "TransactionConflict" for reason in reasons):
                     if attempt < 2:

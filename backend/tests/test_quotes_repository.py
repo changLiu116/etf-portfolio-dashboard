@@ -38,3 +38,31 @@ def test_quote_item_uses_distinct_keys_and_dynamodb_numbers() -> None:
         "PK": "QUOTE#TWELVE_DATA#NYSE ARCA#VTI", "SK": "LATEST",
     }
     assert cached == {**quote, "fetched_at": item["fetched_at"]}
+
+
+def test_malformed_cached_quote_is_a_cache_miss() -> None:
+    table = Mock()
+    resource = Mock()
+    resource.Table.return_value = table
+    with patch("app.repositories.quotes.boto3.resource", return_value=resource):
+        repository = QuoteRepository("test-table", "us-east-2")
+
+    valid = {
+        "symbol": "VTI", "exchange": "NYSE", "currency": "USD",
+        "price": Decimal("312.45"), "timestamp": Decimal("1760000000"),
+        "source": "twelve_data", "fetched_at": "2025-10-09T00:00:00+00:00",
+    }
+    table.get_item.return_value = {"Item": valid}
+    assert repository.get("VTI", "NYSE ARCA") == valid
+
+    for change in (
+        {"fetched_at": "invalid"}, {"fetched_at": "2025-10-09T00:00:00"},
+        {"price": Decimal("NaN")}, {"price": Decimal("-1")},
+        {"symbol": "VOO"}, {"exchange": "NASDAQ"}, {"exchange": 123},
+        {"currency": "CAD"},
+        {"timestamp": Decimal("1.5")}, {"source": "other"},
+    ):
+        table.get_item.return_value = {"Item": {**valid, **change}}
+        assert repository.get("VTI", "NYSE ARCA") is None
+    table.get_item.return_value = {"Item": {"symbol": "VTI"}}
+    assert repository.get("VTI", "NYSE ARCA") is None
