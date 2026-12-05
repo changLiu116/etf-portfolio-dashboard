@@ -1,26 +1,26 @@
 # TODO
 
-## Next: Stage 3 planning
+## Next: Stage 3 daily price history
 
-- [ ] Gather representative CAD-listed and USD-listed ETF tickers.
-- [ ] Compare market-data providers, including real-time versus delayed quotes,
-      Canadian coverage, historical data, free limits, and cost.
-- [ ] Choose a provider and define the quote response and failure behavior.
-- [ ] Decide which data needs persistence versus retrieval or calculation.
+- [ ] Define the daily history API response and date-range behavior.
+- [ ] Add Twelve Data daily time-series retrieval and failure handling.
+- [ ] Build one-week, one-month, six-month, one-year, and all-time views from
+      the same daily series.
+- [ ] Measure credit use before choosing a historical cache format.
 
-## After the Stage 3 design is agreed
+## Remaining Stage 3 work
 
-- [ ] Add provider credentials through local environment configuration, never Git.
-- [ ] Implement latest quotes and historical prices in small increments.
 - [ ] Calculate values only where quantity and usable quotes exist.
 - [ ] Add CAD/USD conversion only after selecting a reliable FX source.
+- [ ] Decide how to handle Canadian market prices and chart coverage.
 
 ## Known follow-ups
 
 - [ ] Introduce a portfolio metadata item when portfolio creation/settings are
       implemented.
 - [ ] Design immutable transaction records before adding transaction history.
-- [ ] Revisit holding list pagination when the collection can exceed one
-      DynamoDB query page.
-- [ ] Revisit holding update concurrency and delete behavior before multi-user
-      use or transaction history.
+- [ ] Replace process-local provider credit limits before multiple workers use
+      one Twelve Data key.
+- [ ] Add exchange holidays and early closes to quote refresh decisions.
+- [ ] Add authentication and portfolio ownership checks before multi-user use.
+- [ ] Review market-data display and redistribution rights before serving users.

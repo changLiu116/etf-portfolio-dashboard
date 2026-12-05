@@ -12,6 +12,8 @@ resources together to support informed monitoring and analysis.
 - Maintain ETF holdings and monitor ETFs of interest.
 - Display current and historical market data, with source, timestamp, currency,
   and delay information when available.
+- Offer daily price charts for the last week, month, six months, year, and all
+  available history. Finer intraday charts are a later option.
 - Show useful ETF research resources and, later, portfolio performance and
   analysis.
 - Support CAD and USD holdings; add a display-currency toggle later.

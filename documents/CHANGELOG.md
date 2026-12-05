@@ -2,6 +2,24 @@
 
 This summarizes completed project stages, not every Git commit.
 
+## Stage 3 — Market quotes (in progress)
+
+- Added Twelve Data Basic integration for supported US stocks and ETFs.
+- Added local ignored API-key configuration and a backend startup script.
+- Added on-demand latest-quote caching in the existing DynamoDB table, with
+  source timestamps, stale fallback, and a process-local credit guard.
+- Added exact instrument validation on creation and identity-changing updates.
+- Added atomic holding uniqueness markers, conflict handling, and paginated
+  holding queries.
+- Hardened transaction cancellation mapping and quote-cache validation; invalid
+  cached items now trigger a refresh instead of breaking portfolio reads.
+- Verified provider quote exchange matches the requested listing and improved
+  provider error messages.
+- Verified the live POST and GET flow with an isolated test portfolio and
+  verified duplicate rejection and marker cleanup in a separate temporary one.
+- Chose daily historical charts as the next Stage 3 increment; history is not
+  implemented yet.
+
 ## Stage 2 — DynamoDB holdings
 
 - Added holding validation and CRUD endpoints.

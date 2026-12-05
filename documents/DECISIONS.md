@@ -13,6 +13,10 @@ new requirements change its assumptions.
 | Optional quantity, account, and average cost | Supports monitoring without disclosing or entering a full position. |
 | Separate portfolio metadata item later | Portfolio-wide name, owner, and base currency should have one source of truth. |
 | Market quotes separate from holdings | A changing quote needs a timestamp, source, currency, and delay status. |
+| Twelve Data Basic for the first US quote integration | It supplies US-listed ETF and stock prices within the free allowance; Canadian prices remain deferred. |
+| On-demand quote refresh with a shared DynamoDB cache | Portfolio reads reuse one quote per ticker and exchange; stale quotes remain available when refresh fails. |
+| Holding uniqueness marker in the portfolio partition | A deterministic key and conditional transaction prevent duplicate holdings in one account while keeping the holding UUID stable. |
+| Daily-close charts first | The requested date ranges can share one daily series; minute-level charts are deferred. |
 | `us-east-2` for the development table | The current AWS Free Plan project is assigned to that region. |
 | Temporary AWS Console login credentials | Avoids long-lived access keys in source code or Git. |
 
