@@ -94,9 +94,9 @@ It is stored in account `675474619679`. Stage 6 will deploy this digest to
 
 ## Backend CI and image publishing
 
-GitHub Actions runs backend Python tests for pull requests. PRs and merges do
-not build or publish images. Publishing a GitHub Release whose name and tag
-both start with `np.v` runs tests, builds and smoke-tests a `linux/amd64` image,
+GitHub Actions runs backend Python tests only for published GitHub Releases
+whose name and tag both start with `np.v`. Publishing such a release runs
+tests, builds and smoke-tests a `linux/amd64` image,
 and, if the release commit is on `main`, publishes it tagged with the release
 tag. GitHub OIDC will give the publishing job temporary AWS credentials. Its
 planned IAM role trusts only this repository's `np.v*` tags and can write only

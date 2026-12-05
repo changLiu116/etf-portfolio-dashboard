@@ -1,10 +1,6 @@
-name: Backend tests and np release
+name: Publish np backend image
 
 on:
-  pull_request:
-    paths:
-      - backend/**
-      - .github/workflows/backend-np-ecr.yml
   release:
     types: [published]
 
@@ -13,14 +9,13 @@ permissions:
 
 jobs:
   verify:
-    if: github.event_name == 'pull_request' || (github.event_name == 'release' && startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v'))
+    if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Confirm release commit is on main
-        if: github.event_name == 'release'
         run: |
           git fetch origin main
           git merge-base --is-ancestor HEAD origin/main
@@ -34,7 +29,7 @@ jobs:
           python -m pip install -e './backend[dev]'
           python -m pytest -q backend/tests
   publish_np:
-    if: github.event_name == 'release' && startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
+    if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
     needs: verify
     runs-on: ubuntu-latest
     permissions:
