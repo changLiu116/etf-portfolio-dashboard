@@ -36,9 +36,12 @@ jobs:
       - name: Build and smoke-test container
         run: |
           docker build -t etf-portfolio-backend:ci backend
+          trap 'docker stop backend-smoke >/dev/null 2>&1 || true' EXIT
           docker run --rm -d --name backend-smoke -p 127.0.0.1:8000:8000 etf-portfolio-backend:ci
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
-          docker stop backend-smoke
+          if ! curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/health; then
+            docker logs backend-smoke
+            exit 1
+          fi
 
   publish_np:
     if: github.event_name == 'release' && startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
