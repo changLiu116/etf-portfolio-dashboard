@@ -21,7 +21,7 @@ new requirements change its assumptions.
 | Defer historical prices to Phase 2 | Finish the current latest-quote integration and proceed to backend containerization. |
 | `us-east-2` for the development table | The current AWS Free Plan project is assigned to that region. |
 | Private `np` ECR repository with immutable commit tags | Keeps the first AWS image separate from production and makes deployed artifacts identifiable. |
-| Publish `np` images only from `np.v*` GitHub Releases | A merge validates code but image publication remains an explicit release action. GitHub OIDC will grant short-lived, tag-scoped credentials without storing an AWS access key in GitHub. |
+| Build and publish `np` images only from `np.v*` GitHub Releases | PRs run Python tests; building an image and publishing it remain explicit release actions. GitHub OIDC will grant short-lived, tag-scoped credentials without storing an AWS access key in GitHub. |
 | Temporary AWS Console login credentials | Avoids long-lived access keys in source code or Git. |
 
 The table currently uses `PORTFOLIO#default`; moving to generated portfolio

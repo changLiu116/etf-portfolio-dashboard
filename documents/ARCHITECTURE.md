@@ -94,10 +94,10 @@ It is stored in account `675474619679`. Stage 6 will deploy this digest to
 
 ## Backend CI and image publishing
 
-GitHub Actions verifies backend tests and container startup for pull requests.
-Merging a PR does not publish an image. Publishing a GitHub Release whose name
-and tag both start with `np.v` triggers the same checks and, if the release
-commit is on `main`, publishes a `linux/amd64` image tagged with the release
+GitHub Actions runs backend Python tests for pull requests. PRs and merges do
+not build or publish images. Publishing a GitHub Release whose name and tag
+both start with `np.v` runs tests, builds and smoke-tests a `linux/amd64` image,
+and, if the release commit is on `main`, publishes it tagged with the release
 tag. GitHub OIDC will give the publishing job temporary AWS credentials. Its
 planned IAM role trusts only this repository's `np.v*` tags and can write only
 to the `np` repository. The trust and permission policies are versioned in

@@ -241,13 +241,14 @@ This image has been pulled and tested locally; deployment to EKS is Stage 6.
 ### Automatic `np` image publishing
 
 The GitHub Actions workflow in `.github/workflows/backend-np-ecr.yml` runs
-backend tests and a container health check for backend pull requests. Merging a
-PR does not publish an image. Once this workflow is merged into `main`, create
-a GitHub Release from a
+backend Python tests for backend pull requests. PRs and merges do not build or
+publish an image. Once this workflow is merged into `main`, create a GitHub
+Release from a
 commit already on `main`, with both its release name and tag beginning `np.v`
 (for example, `np.v1.0.0`), then click **Publish release**. The release job
-repeats the checks, uses GitHub OIDC to assume an AWS role, and pushes an image
-tagged with the release tag. It does not deploy or restart the API on EKS.
+runs the tests, builds and smoke-tests a `linux/amd64` image, uses GitHub OIDC
+to assume an AWS role, and pushes the verified image tagged with the release
+tag. It does not deploy or restart the API on EKS.
 
 The AWS OIDC trust and ECR permission policies are versioned under
 `infrastructure/aws/np/ci/`. The trust policy permits only this repository's

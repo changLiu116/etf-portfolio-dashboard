@@ -4,9 +4,10 @@ This summarizes completed project stages, not every Git commit.
 
 ## Backend CI and `np` image automation (in progress)
 
-- Added GitHub Actions checks for backend tests and container startup.
+- Added GitHub Actions Python tests for backend pull requests.
 - Prepared a release-triggered workflow that publishes immutable `np.v*`
-  images to `np` ECR after checks pass. AWS OIDC setup remains pending.
+  images to `np` ECR after tests, a release-only build, and a container health
+  check pass. AWS OIDC setup remains pending.
 
 ## Stage 5 — `np` image registry (complete)
 
