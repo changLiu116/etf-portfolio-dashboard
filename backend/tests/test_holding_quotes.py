@@ -1,6 +1,6 @@
 """Exercise quote reuse and fallback without AWS or market-data calls."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from app.models.holding import HoldingResponse
@@ -54,6 +54,25 @@ def test_duplicate_holdings_share_a_cached_quote() -> None:
     assert client.calls == 1
     assert [item["quote_status"] for item in first] == ["refreshed", "refreshed"]
     assert second[0]["quote_status"] == "cached"
+
+
+def test_quote_refreshes_after_one_hour_during_market_hours(monkeypatch) -> None:
+    store = QuoteStore()
+    client = QuoteClient()
+    service = HoldingQuoteService(store, client)
+    monkeypatch.setattr(service, "_market_open", lambda now: True)
+    service.enrich([holding("one")])
+
+    store.items[("VTI", "NYSE ARCA")]["fetched_at"] = (
+        datetime.now(UTC) - timedelta(minutes=59)
+    ).isoformat()
+    assert service.enrich([holding("one")])[0]["quote_status"] == "cached"
+
+    store.items[("VTI", "NYSE ARCA")]["fetched_at"] = (
+        datetime.now(UTC) - timedelta(minutes=61)
+    ).isoformat()
+    assert service.enrich([holding("one")])[0]["quote_status"] == "refreshed"
+    assert client.calls == 2
 
 
 def test_provider_failure_returns_stale_quote(monkeypatch) -> None:

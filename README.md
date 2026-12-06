@@ -1,11 +1,33 @@
 # ETF Portfolio Dashboard
 
-An ETF and stock portfolio dashboard with a planned React frontend and a
+An ETF and stock portfolio dashboard with a React/TypeScript frontend and a
 Python/FastAPI backend. Stages 1–3 provide a local API, DynamoDB holdings, and
 latest US quotes. Daily price history is deferred to Phase 2.
 
 Project plans, requirements, decisions, and progress are in the
 [documents folder](documents/README.md).
+
+## Stage 7: local frontend
+
+From the repository root, install the frontend dependencies and start Vite:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. Start the FastAPI backend separately on
+<http://127.0.0.1:8000>; the Vite development server forwards `/api/*` requests
+to the backend's existing routes. To check the production build, run
+`npm run build` from `frontend/`.
+
+The current Foliolo UI displays the configured default portfolio and its
+holdings, refreshes latest quotes, and supports adding or deleting a holding.
+Adding a holding requires ticker, exchange, and currency; quantity is optional.
+Value and allocation appear only when every holding has a usable quote and
+quantity in the same currency. Portfolio names, returns, and instrument names
+need backend support and are not estimated by the frontend.
 
 ## Stage 1: local Python API
 
@@ -164,12 +186,13 @@ PORTFOLIO_ID=my-test-portfolio ./backend/run-local.sh
 ```
 
 Creating a holding checks Twelve Data's symbol catalog for the exact ticker,
-exchange, currency, and ETF or common-stock type. This consumes provider
+exchange, and currency, then saves the provider's ETF or common-stock type. Users
+do not enter the instrument type. This consumes provider
 allowance. A duplicate instrument in the same portfolio and account returns
 `409`; the same instrument in a different account is allowed. The first
 `GET /holdings` for a supported US symbol fetches its quote, and later requests
 reuse the DynamoDB cache until a refresh is due. Quotes are refreshed on demand
-after two hours during weekday US market hours. The response includes the
+after one hour during weekday US market hours. The response includes the
 provider timestamp and `quote_status` (`refreshed`, `cached`, `stale`,
 `unavailable`, or `unsupported_market`).
 

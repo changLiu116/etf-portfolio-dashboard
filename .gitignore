@@ -24,3 +24,7 @@ htmlcov/
 .idea/
 .vscode/
 .DS_Store
+
+# Frontend build artifacts and dependencies
+node_modules/
+dist/

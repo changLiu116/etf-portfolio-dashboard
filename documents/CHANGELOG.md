@@ -2,6 +2,22 @@
 
 This summarizes completed project stages, not every Git commit.
 
+## Stage 7 — Foliolo frontend (in progress)
+
+- Added a React/TypeScript/Vite frontend with the supplied pixel-art visual
+  direction, a default-portfolio home view, holdings table, quote refresh,
+  optional value and allocation display, and responsive layouts.
+- Added holding creation and deletion dialogs. Creation requires ticker,
+  exchange, and currency, while quantity remains optional.
+- The frontend uses the existing holdings API and does not invent portfolio
+  returns, instrument names, or historical prices.
+- Added visible per-holding quote timestamps, newest-first holding order, and
+  viewport-aware portfolio spacing. The add flow now records instrument type
+  from Twelve Data while keeping exchange required.
+- Shortened quote cache reuse to one hour and removed the provider's
+  `NYSE ARCA` to `NYSE` alias. Existing DynamoDB uniqueness markers retain
+  their historical identity rule for compatibility.
+
 ## Backend CI and `np` image automation (complete)
 
 - Prepared a release-only workflow that publishes immutable `np.v*`

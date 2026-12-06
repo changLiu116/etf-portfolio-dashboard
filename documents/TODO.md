@@ -1,5 +1,13 @@
 # TODO
 
+## Stage 7 frontend
+
+- [x] Build Foliolo home and holdings views from the supplied design references.
+- [x] Connect holdings reads, refresh, add, and delete to the existing API.
+- [x] Keep quantity optional; show value and allocation only when inputs are complete.
+- [ ] Review the frontend with the project owner before merging or deploying.
+- [ ] Add portfolio metadata, instrument names, and returns when backend APIs support them.
+
 ## Next: Stage 6 `np` deployment
 
 - [x] Design `np` EKS infrastructure, networking, workload IAM, and deployment manifests.
@@ -18,7 +26,7 @@
 - [x] Merge the release workflow to `main`.
 - [x] Publish `np.v0.0.1` from `main` and verify its first OIDC-backed ECR push.
 - [x] Add EKS rollout automation after the `np` deployment is configured.
-- [ ] Verify the automated rollout with the next published `np.v*` release.
+- [x] Verify the automated rollout with the next published `np.v*` release.
 
 ## Completed: Stage 5 ECR
 

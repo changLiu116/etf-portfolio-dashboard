@@ -1,5 +1,6 @@
-"""Normalize known exchange aliases without changing user-entered holdings."""
+"""Preserve legacy holding identity marker hashes for existing portfolios."""
 
 
 def canonical_exchange(exchange: str) -> str:
-    return {"NYSE ARCA": "NYSE"}.get(exchange, exchange)
+    normalized = exchange.strip().upper()
+    return {"NYSE ARCA": "NYSE"}.get(normalized, normalized)

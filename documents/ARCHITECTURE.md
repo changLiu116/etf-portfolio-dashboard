@@ -29,7 +29,8 @@ SK = HOLDING#<generated-holding-uuid>
 ```
 
 The holding item contains `entity_type`, `holding_id`, ticker, exchange,
-currency, creation/update timestamps, and optional account, quantity, and
+currency, creation/update timestamps, and optional instrument type (ETF or
+common stock, populated from Twelve Data for new holdings), account, quantity, and
 average cost. Numeric position values use Python `Decimal` and DynamoDB
 Number attributes. Omitted optional attributes are not persisted.
 
@@ -48,8 +49,10 @@ lookup when the ticker, exchange, or currency changes.
 
 The holding's UUID remains its stable identity. A separate marker item uses a
 SHA-256 digest of ticker, canonical exchange, and case-folded account as its
-sort key. `NYSE ARCA` is canonicalized to Twelve Data's `NYSE` label; the
-holding retains the exchange the user entered. A DynamoDB transaction creates
+sort key. The existing `NYSE ARCA`/`NYSE` identity equivalence is retained for
+backward compatibility with previously written uniqueness markers. Provider
+lookups and quote requests use the exact normalized exchange entered by the
+user, without that alias. A DynamoDB transaction creates
 the holding and marker together only if the marker does not exist. Duplicate
 holdings in one account are rejected, while the same instrument in a different
 account or portfolio is allowed. Updating an identity moves its marker in a
@@ -145,12 +148,16 @@ DynamoDB Number attributes; `fetched_at` is an ISO 8601 string. Quotes are
 shared by holdings that use the same ticker and exchange. They are not stored
 inside holding items.
 
-The backend returns a quote fetched within the past two hours from DynamoDB.
+The backend returns a quote fetched within the past one hour from DynamoDB.
 During weekday US market hours (09:30–16:00 America/New_York), an older quote
 is refreshed on demand through Twelve Data and the `LATEST` item is replaced.
 Outside those hours, an existing old quote is returned as `stale`. A missing
 quote may be fetched on demand even outside market hours. Provider errors
 return the last cached quote as `stale`, or `unavailable` if none exists.
+Twelve Data returned a 404 for `exchange=NYSE ARCA` on VOO while accepting
+`exchange=NYSE` and `mic_code=ARCX`; the Phase 1 adapter does not translate
+between these identifiers. Existing `NYSE ARCA` holdings may therefore have
+unavailable quotes until listing selection and provider identifiers are added.
 CAD holdings and holdings outside the supported US exchange list are marked
 `unsupported_market` for this first integration.
 
