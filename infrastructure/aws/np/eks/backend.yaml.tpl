@@ -41,7 +41,10 @@ spec:
   replicas: 1
   progressDeadlineSeconds: 300
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: backend

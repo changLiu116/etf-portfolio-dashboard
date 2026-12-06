@@ -51,13 +51,16 @@ def main() -> None:
     kubectl("set", "image", DEPLOYMENT, f"backend={image}")
     try:
         kubectl("rollout", "status", DEPLOYMENT, "--timeout=5m")
+    except subprocess.CalledProcessError:
         if current_image() != image:
-            raise RuntimeError("Deployment image changed during rollout")
-    except (subprocess.CalledProcessError, RuntimeError):
+            print("Deployment image changed during rollout; leaving it untouched", flush=True)
+            raise
         print(f"Rollout failed; restoring {previous}", flush=True)
         kubectl("set", "image", DEPLOYMENT, f"backend={previous}")
         kubectl("rollout", "status", DEPLOYMENT, "--timeout=5m")
         raise
+    if current_image() != image:
+        raise RuntimeError("Deployment image changed during rollout; leaving it untouched")
     print(f"Backend is running {image}")
 
 

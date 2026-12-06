@@ -32,7 +32,7 @@ class DeployReleaseTests(unittest.TestCase):
         with (
             patch.object(sys, "argv", ["deploy_release.py", "--tag", "np.v0.0.2"]),
             patch.object(deploy_release, "resolve_digest", return_value=DIGEST),
-            patch.object(deploy_release, "current_image", return_value=OLD_IMAGE),
+            patch.object(deploy_release, "current_image", side_effect=[OLD_IMAGE, NEW_IMAGE]),
             patch.object(deploy_release, "kubectl", side_effect=["", failure, "", ""]) as kubectl,
         ):
             with self.assertRaises(subprocess.CalledProcessError):
@@ -43,6 +43,38 @@ class DeployReleaseTests(unittest.TestCase):
             call("set", "image", "deployment/backend", f"backend={OLD_IMAGE}"),
             call("rollout", "status", "deployment/backend", "--timeout=5m"),
         ])
+
+    def test_does_not_overwrite_another_image_after_rollout(self) -> None:
+        unexpected_image = "example.com/backend@sha256:" + "c" * 64
+        with (
+            patch.object(sys, "argv", ["deploy_release.py", "--tag", "np.v0.0.2"]),
+            patch.object(deploy_release, "resolve_digest", return_value=DIGEST),
+            patch.object(
+                deploy_release, "current_image", side_effect=[OLD_IMAGE, unexpected_image]
+            ),
+            patch.object(deploy_release, "kubectl") as kubectl,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "changed during rollout"):
+                deploy_release.main()
+        self.assertEqual(kubectl.call_args_list, [
+            call("set", "image", "deployment/backend", f"backend={NEW_IMAGE}"),
+            call("rollout", "status", "deployment/backend", "--timeout=5m"),
+        ])
+
+    def test_does_not_restore_if_rollout_failed_after_another_image_was_set(self) -> None:
+        failure = subprocess.CalledProcessError(1, ["kubectl", "rollout", "status"])
+        unexpected_image = "example.com/backend@sha256:" + "c" * 64
+        with (
+            patch.object(sys, "argv", ["deploy_release.py", "--tag", "np.v0.0.2"]),
+            patch.object(deploy_release, "resolve_digest", return_value=DIGEST),
+            patch.object(
+                deploy_release, "current_image", side_effect=[OLD_IMAGE, unexpected_image]
+            ),
+            patch.object(deploy_release, "kubectl", side_effect=["", failure]) as kubectl,
+        ):
+            with self.assertRaises(subprocess.CalledProcessError):
+                deploy_release.main()
+        self.assertEqual(kubectl.call_count, 2)
 
 
 if __name__ == "__main__":

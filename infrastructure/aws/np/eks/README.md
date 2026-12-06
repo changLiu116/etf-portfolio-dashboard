@@ -15,7 +15,9 @@ $0.10/hour (about $73 for 730 hours); the worker node and other AWS usage are
 additional. `cluster.yaml` creates one `t3.small` managed EC2 worker in a
 public subnet and disables NAT gateways to avoid a separate NAT hourly charge.
 It is a learning/non-production configuration with one node and no high
-availability. `eksctl delete cluster -f ... --wait` stops cluster/node charges,
+availability. The one-replica backend uses a rolling update that keeps the
+current pod until its replacement is Ready, subject to available node capacity.
+`eksctl delete cluster -f ... --wait` stops cluster/node charges,
 but check for leftover resources and the Secrets Manager secret separately.
 
 ## Prerequisites
@@ -50,6 +52,11 @@ worker has outbound Internet access for ECR, Secrets Manager, DynamoDB, and
 Twelve Data; no application inbound port is opened. The EKS API endpoint uses
 IAM authentication, but the endpoint itself is Internet reachable. Restrict
 its public access CIDRs before using the cluster beyond this first np test.
+The live control-plane endpoint currently allows `0.0.0.0/0` so the GitHub
+hosted release runner can reach it; IAM still authenticates Kubernetes API
+requests. This is the EKS management endpoint, not a public URL for the
+backend Service. A private runner in the VPC would allow a private-only EKS
+management endpoint later.
 
 ```bash
 aws cloudformation deploy --region us-east-2 \

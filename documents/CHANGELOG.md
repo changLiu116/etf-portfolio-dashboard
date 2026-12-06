@@ -26,6 +26,10 @@ This summarizes completed project stages, not every Git commit.
   OIDC role, access entry, namespace Role, five-minute readiness check, and
   restoration of the prior image on failure. The automated path awaits its
   first new `np.v*` release for end-to-end verification.
+- Changed the backend from `Recreate` to a rolling update with zero planned
+  unavailable replicas, and prevented rollback from overwriting an image that
+  changed independently during rollout. Applied the strategy to the live np
+  Deployment and verified it stayed Ready.
 
 ## Stage 5 — `np` image registry (complete)
 
