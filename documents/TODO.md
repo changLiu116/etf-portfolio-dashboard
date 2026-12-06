@@ -2,17 +2,23 @@
 
 ## Next: Stage 6 `np` deployment
 
-- [ ] Design `np` EKS infrastructure, networking, workload IAM, and deployment manifests.
-- [ ] Prepare `np` deployment configuration that injects `TWELVE_DATA_API_KEY`
+- [x] Design `np` EKS infrastructure, networking, workload IAM, and deployment manifests.
+- [x] Define a separate np DynamoDB table with the existing PK/SK schema.
+- [x] Prepare `np` deployment configuration that injects `TWELVE_DATA_API_KEY`
       from Secrets Manager without storing its value in Git or the image.
-- [ ] Deploy the published image by digest and verify `/health` and holdings.
+- [x] Render a release-specific, digest-pinned manifest from an immutable
+      `np.v*` ECR tag without editing the base template.
+- [x] Review ongoing EKS/EC2 costs and approve creation of paid `np` resources.
+- [x] Deploy the published image by digest and verify `/health` and holdings.
+- [ ] Compare the verified np EKS deployment with GKE before choosing a longer-term platform.
 
 ## Backend CI follow-up
 
-- [ ] Create the AWS GitHub OIDC provider and the `np.v*` ECR publishing role.
-- [ ] Merge the release workflow to `main`.
-- [ ] Publish an `np.v*` release from `main` and verify its first OIDC-backed ECR push.
-- [ ] Add EKS rollout automation only after the `np` deployment is configured.
+- [x] Create the AWS GitHub OIDC provider and the `np.v*` ECR publishing role.
+- [x] Merge the release workflow to `main`.
+- [x] Publish `np.v0.0.1` from `main` and verify its first OIDC-backed ECR push.
+- [x] Add EKS rollout automation after the `np` deployment is configured.
+- [ ] Verify the automated rollout with the next published `np.v*` release.
 
 ## Completed: Stage 5 ECR
 

@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {"Service": "pods.eks.amazonaws.com"},
+      "Action": ["sts:AssumeRole", "sts:TagSession"],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/eks-cluster-arn": "arn:aws:eks:us-east-2:675474619679:cluster/etf-dashboard-np",
+          "aws:RequestTag/kubernetes-namespace": "etf-dashboard-np",
+          "aws:RequestTag/kubernetes-service-account": "backend"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "eks:DescribeCluster",
+      "Resource": "arn:aws:eks:us-east-2:675474619679:cluster/etf-dashboard-np"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ecr:DescribeImages",
+      "Resource": "arn:aws:ecr:us-east-2:675474619679:repository/etf-portfolio-dashboard/np/backend"
+    }
+  ]
+}

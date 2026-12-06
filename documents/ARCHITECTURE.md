@@ -89,8 +89,11 @@ keys and AWS credentials remain outside the image.
 The published Stage 5 artifact is
 `sha-3b5487e701a4` with digest
 `sha256:0362a2a69b4c193755f9d5baf717711f74bcecc47aadb349ccf7db8e660515dc`.
-It is stored in account `675474619679`. Stage 6 will deploy this digest to
-`np`; the image is not yet running in AWS.
+It is stored in account `675474619679`. The first release artifact,
+`np.v0.0.1`, has digest
+`sha256:7223d8bba988a94dc9360591b36769497f571319fcce32ca970154d160dedc3a`.
+The Stage 6 manifest template resolves a chosen immutable release tag to its
+digest before deployment. The `np.v0.0.1` image is running in np EKS.
 
 ## Backend CI and image publishing
 
@@ -98,11 +101,39 @@ GitHub Actions runs backend Python tests only for published GitHub Releases
 whose name and tag both start with `np.v`. Publishing such a release runs
 tests, builds and smoke-tests a `linux/amd64` image,
 and, if the release commit is on `main`, publishes it tagged with the release
-tag. GitHub OIDC will give the publishing job temporary AWS credentials. Its
-planned IAM role trusts only this repository's `np.v*` tags and can write only
-to the `np` repository. The trust and permission policies are versioned in
-`infrastructure/aws/np/ci/`; the AWS provider and role have not been created.
-EKS rollout remains a separate Stage 6 operation.
+tag. GitHub OIDC gives the publishing job temporary AWS credentials. Its IAM
+role trusts only this repository's `np.v*` tags and can write only to the
+`np` repository. The trust and permission policies are versioned in
+`infrastructure/aws/np/ci/`; the `np.v0.0.1` release completed successfully.
+After publishing, a separate GitHub OIDC deployment role resolves the release
+tag to its ECR digest and patches the existing np backend Deployment. The
+Kubernetes group bound to that role can get, patch, and watch only that
+Deployment. The workflow waits for readiness and restores the previous image
+if rollout fails. Its first end-to-end release run remains to be verified.
+
+## Stage 6 `np` runtime design
+
+`infrastructure/aws/np/eks/` defines a single managed EKS worker, a
+digest-rendered backend Deployment, a ClusterIP Service, and a Pod Identity
+role scoped to a separate np DynamoDB table and the named Secrets Manager
+secret. The Secrets Store CSI driver supplies `TWELVE_DATA_API_KEY` to the
+process through a synced Kubernetes Secret. The service has no public load
+balancer; the first verification used `kubectl port-forward`. The EKS
+cluster and one `t3.small` worker are running in `us-east-2`. The backend has
+no public URL; a future frontend outside the cluster will need an HTTPS
+entry point before it can call this API.
+The release tag is an input to `render_backend.py`; it queries ECR and writes
+a manifest with the exact image digest, leaving the base template unchanged.
+The np secret is named `etf-portfolio-dashboard-api-keys-np` and stores a JSON key/value
+pair with key `twelve_data_api_key`. The CSI provider extracts that field, and Kubernetes
+maps it to the application variable `TWELVE_DATA_API_KEY`. A future production
+manifest will read `twelve_data_api_key` from `etf-portfolio-dashboard-api-keys-prod` and supply the
+same application variable.
+`table.yaml` defines `etf-portfolio-dashboard-np` with the same PK/SK schema
+as development. The np workload cannot access the development table through
+its IAM role. A future production environment will use separate data, secrets,
+IAM, and deployment configuration. A verified image should be promoted by
+digest from np to production rather than rebuilt.
 
 ## Market quote cache and request flow
 
