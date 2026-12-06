@@ -236,23 +236,36 @@ incur charges beyond the AWS Free Tier allowance.
 
 The first `np` image was published as `sha-3b5487e701a4` at digest
 `sha256:0362a2a69b4c193755f9d5baf717711f74bcecc47aadb349ccf7db8e660515dc`.
-This image has been pulled and tested locally; deployment to EKS is Stage 6.
+This image has been pulled and tested locally. The `np.v0.0.1` release has
+also published a verified image to ECR and is running in np EKS.
 
-### Automatic `np` image publishing
+### Automatic `np` image publishing and deployment
 
 The GitHub Actions workflow in `.github/workflows/backend-np-ecr.yml` runs
-only when a GitHub Release is published. Once this workflow is merged into
-`main`, create a GitHub Release from a
-commit already on `main`, with both its release name and tag beginning `np.v`
-(for example, `np.v1.0.0`), then click **Publish release**. The release job
+only when a GitHub Release is published. For a future release, choose a
+commit already on `main`, give both the release name and tag an `np.v` prefix
+and use a versioned tag such as `np.v0.0.2`,
+then click **Publish release**. The release job
 runs the tests, builds and smoke-tests a `linux/amd64` image, uses GitHub OIDC
 to assume an AWS role, and pushes the verified image tagged with the release
-tag. It does not deploy or restart the API on EKS. For releases whose name or
-tag does not begin `np.v`, GitHub may show a workflow run with skipped jobs;
-no tests, build, or ECR publication run.
+tag. After publishing, a separate scoped OIDC role updates the existing np
+backend Deployment to that image digest and waits for readiness. A failed
+rollout restores the previous image. For releases whose name or tag does not
+begin `np.v`, GitHub may show a workflow run with skipped jobs; no tests,
+build, ECR publication, or deployment run.
 
 The AWS OIDC trust and ECR permission policies are versioned under
 `infrastructure/aws/np/ci/`. The trust policy permits only this repository's
-`np.v*` tags, and the role can push only to the `np` ECR repository. The AWS
-OIDC provider and role still need to be created before the first release run;
-no long-lived AWS access key is stored in GitHub.
+`np.v*` tags. The publishing role can push only to the `np` ECR repository;
+the deployment role can update only the existing backend Deployment in the np
+namespace and cannot read its Kubernetes Secret. The AWS OIDC provider and
+roles have been created. The `np.v0.0.1` release was verified in ECR, while
+the automatic deployment path awaits its first new release. No long-lived AWS
+access key is stored in GitHub.
+
+### Stage 6 `np` runtime
+
+The running EKS cluster, scoped workload role, Secrets Manager integration,
+and digest-pinned Kubernetes deployment are in
+[`infrastructure/aws/np/eks/README.md`](infrastructure/aws/np/eks/README.md).
+The backend currently has no public URL; its Service is private to the cluster.

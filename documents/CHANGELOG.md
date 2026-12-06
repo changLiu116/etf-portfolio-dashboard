@@ -2,11 +2,30 @@
 
 This summarizes completed project stages, not every Git commit.
 
-## Backend CI and `np` image automation (in progress)
+## Backend CI and `np` image automation (complete)
 
 - Prepared a release-only workflow that publishes immutable `np.v*`
   images to `np` ECR after Python tests, an image build, and a container health
-  check pass. AWS OIDC setup remains pending.
+  check pass. Created the AWS OIDC provider and ECR publishing role, then
+  verified the `np.v0.0.1` release image in ECR.
+
+## Stage 6 — `np` EKS deployment (in progress)
+
+- Prepared a one-node EKS cluster definition, scoped Pod Identity role,
+  an isolated np DynamoDB table, Secrets Manager injection, and a release-tag
+  renderer that pins the image digest in the generated manifest.
+- Created the np EKS cluster, separate DynamoDB table, scoped Pod Identity
+  role, and Secrets Manager integration. The first `t3.medium` worker could not
+  launch under the account's Free Tier restrictions; changed the worker to
+  `t3.small`, which became Ready.
+- Deployed `np.v0.0.1` by ECR digest. Verified the backend rollout,
+  `/health` returned HTTP 200, and `/holdings` returned HTTP 200 with an empty
+  result from the new np table. Verified secret presence without exposing its
+  value and saved the np EKS context in the local kubeconfig.
+- Added release-triggered np rollout after ECR publication, with a dedicated
+  OIDC role, access entry, namespace Role, five-minute readiness check, and
+  restoration of the prior image on failure. The automated path awaits its
+  first new `np.v*` release for end-to-end verification.
 
 ## Stage 5 — `np` image registry (complete)
 

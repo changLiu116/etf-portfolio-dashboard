@@ -1,4 +1,4 @@
-name: Publish np backend image
+name: Publish and deploy np backend
 
 on:
   release:
@@ -24,10 +24,17 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: backend/pyproject.toml
+      - name: Validate np release tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python -c 'import sys; sys.path.insert(0, "infrastructure/aws/np/eks"); from render_backend import TAG_PATTERN; sys.exit(0 if TAG_PATTERN.fullmatch(sys.argv[1]) else "Expected a tag like np.v0.0.2")' "$RELEASE_TAG"
       - name: Run backend tests
         run: |
           python -m pip install -e './backend[dev]'
           python -m pytest -q backend/tests
+      - name: Test np deployment tooling
+        run: python -m unittest discover -s infrastructure/aws/np/eks -p 'test_*.py'
   publish_np:
     if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
     needs: verify
@@ -56,3 +63,30 @@ jobs:
           ECR_IMAGE_TAG: ${{ github.event.release.tag_name }}
           ECR_SOURCE_IMAGE: etf-portfolio-backend:release
         run: ./backend/scripts/push_ecr_np.sh
+  deploy_np:
+    if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
+    needs: publish_np
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: np-backend-deployment
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: 'v1.37.3'
+      - name: Assume np deployment role
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-region: us-east-2
+          role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-eks-deployer
+      - name: Configure np cluster access
+        run: aws eks update-kubeconfig --region us-east-2 --name etf-dashboard-np
+      - name: Deploy release image and verify rollout
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python3 infrastructure/aws/np/eks/deploy_release.py --tag "$RELEASE_TAG"
