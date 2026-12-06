@@ -64,11 +64,13 @@ def create_holding(
     if repository.has_duplicate(holding):
         raise HTTPException(status_code=409, detail="Holding already exists in this account")
     try:
-        if not quotes.validate_instrument(holding):
+        instrument_type = quotes.find_instrument_type(holding)
+        if instrument_type is None or (holding.instrument_type is not None and holding.instrument_type != instrument_type):
             raise HTTPException(
                 status_code=422,
                 detail="Ticker, exchange, and currency do not match a known instrument",
             )
+        holding = holding.model_copy(update={"instrument_type": instrument_type})
         return repository.create(holding)
     except DuplicateHoldingError as exc:
         raise HTTPException(status_code=409, detail="Holding already exists in this account") from exc
@@ -119,17 +121,23 @@ def update_holding(
     existing = repository.get(str(holding_id))
     if existing is None:
         raise HTTPException(status_code=404, detail="Holding not found")
-    if (existing.ticker, existing.exchange, existing.currency) != (
+    identity_changed = (existing.ticker, existing.exchange, existing.currency) != (
         holding.ticker, holding.exchange, holding.currency
-    ):
+    )
+    type_changed = holding.instrument_type is not None and holding.instrument_type != existing.instrument_type
+    if identity_changed or type_changed:
         try:
-            if not quotes.validate_instrument(holding):
+            instrument_type = quotes.find_instrument_type(holding)
+            if instrument_type is None or (holding.instrument_type is not None and holding.instrument_type != instrument_type):
                 raise HTTPException(
                     status_code=422,
                     detail="Ticker, exchange, and currency do not match a known instrument",
                 )
+            holding = holding.model_copy(update={"instrument_type": instrument_type})
         except MarketDataError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    if existing.instrument_type is not None and holding.instrument_type is None:
+        holding = holding.model_copy(update={"instrument_type": existing.instrument_type})
     try:
         updated_holding = repository.update(str(holding_id), holding)
     except DuplicateHoldingError as exc:

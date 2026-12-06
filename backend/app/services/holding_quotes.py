@@ -41,14 +41,14 @@ class HoldingQuoteService:
             results.append(record)
         return results
 
-    def validate_instrument(self, holding: HoldingCreate) -> bool:
-        """Use one shared provider credit to check an instrument before creation."""
+    def find_instrument_type(self, holding: HoldingCreate) -> str | None:
+        """Use one provider credit to identify an instrument before saving it."""
         if self._client is None:
             raise MarketDataError(503, "TWELVE_DATA_API_KEY is not configured")
         with self._lock:
             if not self._reserve_call(datetime.now(UTC)):
                 raise MarketDataError(429, "Market-data rate limit reached")
-            return self._client.instrument_exists(
+            return self._client.find_instrument_type(
                 holding.ticker, holding.exchange, holding.currency
             )
 
@@ -58,7 +58,7 @@ class HoldingQuoteService:
             now = datetime.now(UTC)
             if cached is not None:
                 fetched_at = datetime.fromisoformat(str(cached["fetched_at"]))
-                if now - fetched_at < timedelta(hours=2):
+                if now - fetched_at < timedelta(hours=1):
                     return cached, "cached"
                 if not self._market_open(now):
                     return cached, "stale"

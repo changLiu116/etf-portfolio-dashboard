@@ -6,9 +6,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from app.core.markets import canonical_exchange
-
-
 class MarketDataError(Exception):
     def __init__(self, status_code: int, message: str) -> None:
         super().__init__(message)
@@ -21,7 +18,7 @@ class TwelveDataClient:
         self._api_key = api_key
 
     def quote(self, symbol: str, exchange: str) -> dict[str, object]:
-        query = urlencode({"symbol": symbol, "exchange": canonical_exchange(exchange)})
+        query = urlencode({"symbol": symbol, "exchange": exchange.strip().upper()})
         request = Request(
             f"https://api.twelvedata.com/quote?{query}",
             headers={"Authorization": f"apikey {self._api_key}"},
@@ -57,7 +54,7 @@ class TwelveDataClient:
                 or timestamp <= 0
                 or currency.upper() != "USD"
                 or returned_symbol.upper() != symbol.upper()
-                or canonical_exchange(returned_exchange.upper()) != canonical_exchange(exchange.upper())
+                or returned_exchange.strip().upper() != exchange.strip().upper()
             ):
                 raise ValueError("Unexpected quote data")
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
@@ -71,8 +68,8 @@ class TwelveDataClient:
             "source": "twelve_data",
         }
 
-    def instrument_exists(self, symbol: str, exchange: str, currency: str) -> bool:
-        """Check the exact instrument in Twelve Data's reference catalog."""
+    def find_instrument_type(self, symbol: str, exchange: str, currency: str) -> str | None:
+        """Return the type of an exact match in Twelve Data's reference catalog."""
         query = urlencode({"symbol": symbol})
         request = Request(
             f"https://api.twelvedata.com/symbol_search?{query}",
@@ -95,12 +92,14 @@ class TwelveDataClient:
         matches = data.get("data")
         if not isinstance(matches, list):
             raise MarketDataError(502, "Instrument lookup returned invalid data")
-        expected_exchange = canonical_exchange(exchange.upper())
-        return any(
-            isinstance(item, dict)
-            and str(item.get("symbol", "")).upper() == symbol.upper()
-            and canonical_exchange(str(item.get("exchange", "")).upper()) == expected_exchange
-            and str(item.get("currency", "")).upper() == currency
-            and item.get("instrument_type") in {"ETF", "Common Stock"}
+        expected_exchange = exchange.strip().upper()
+        types = {
+            item["instrument_type"]
             for item in matches
-        )
+            if isinstance(item, dict)
+            and str(item.get("symbol", "")).upper() == symbol.upper()
+            and str(item.get("exchange", "")).strip().upper() == expected_exchange
+            and str(item.get("currency", "")).upper() == currency.upper()
+            and item.get("instrument_type") in {"ETF", "Common Stock"}
+        }
+        return next(iter(types)) if len(types) == 1 else None

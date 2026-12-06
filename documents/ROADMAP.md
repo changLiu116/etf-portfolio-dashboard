@@ -8,17 +8,19 @@
 | 4 | Containerize the backend and test locally | Complete |
 | 5 | Push the backend image to an `np` Amazon ECR repository | Complete |
 | 6 | Deploy the backend to `np` Amazon EKS, then compare with GKE | In progress: np backend deployed and verified; GKE comparison remains |
-| 7 | Build the React/TypeScript/Vite frontend | Planned |
+| 7 | Build the React/TypeScript/Vite frontend | In progress: Foliolo home, holdings, and add/delete flows implemented locally |
 | 8 | CI/CD and production hardening | In progress: release-based np image publishing and rollout; production remains |
 
 ## Market data scope
 
 Twelve Data Basic supplies the first US market integration. Latest quotes are
 cached on demand in DynamoDB, separate from holding items. The current quote
-workflow stays as it is during Stage 4. Daily historical prices for one week,
+workflow now reuses quotes for up to one hour and does not alias `NYSE ARCA`
+to `NYSE` in provider requests. Daily historical prices for one week,
 one month, six months, one year, and all time move to Phase 2. Portfolio
-calculations, Canadian quote coverage, and CAD/USD conversion remain later
-decisions.
+value and weight are calculated in the frontend only when every holding has a
+usable quote and quantity in the same currency. Canadian quote coverage and
+CAD/USD conversion remain later decisions.
 
 Future extensions include ETF research resources, watchlists, transaction
 history, portfolio metadata and user accounts, CAD/USD display conversion,

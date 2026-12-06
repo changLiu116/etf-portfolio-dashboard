@@ -53,7 +53,8 @@ def test_malformed_cached_quote_is_a_cache_miss() -> None:
         "source": "twelve_data", "fetched_at": "2025-10-09T00:00:00+00:00",
     }
     table.get_item.return_value = {"Item": valid}
-    assert repository.get("VTI", "NYSE ARCA") == valid
+    assert repository.get("VTI", "NYSE") == valid
+    assert repository.get("VTI", "NYSE ARCA") is None
 
     for change in (
         {"fetched_at": "invalid"}, {"fetched_at": "2025-10-09T00:00:00"},
@@ -63,6 +64,6 @@ def test_malformed_cached_quote_is_a_cache_miss() -> None:
         {"timestamp": Decimal("1.5")}, {"source": "other"},
     ):
         table.get_item.return_value = {"Item": {**valid, **change}}
-        assert repository.get("VTI", "NYSE ARCA") is None
+        assert repository.get("VTI", "NYSE") is None
     table.get_item.return_value = {"Item": {"symbol": "VTI"}}
-    assert repository.get("VTI", "NYSE ARCA") is None
+    assert repository.get("VTI", "NYSE") is None

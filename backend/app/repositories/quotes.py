@@ -5,9 +5,6 @@ from decimal import Decimal
 
 import boto3
 
-from app.core.markets import canonical_exchange
-
-
 class QuoteRepository:
     def __init__(self, table_name: str, region_name: str) -> None:
         self._table = boto3.resource("dynamodb", region_name=region_name).Table(table_name)
@@ -29,7 +26,7 @@ class QuoteRepository:
                 isinstance(item["symbol"], str)
                 and isinstance(item["exchange"], str)
                 and item["symbol"] == symbol
-                and canonical_exchange(item["exchange"].upper()) == canonical_exchange(exchange.upper())
+                and item["exchange"].strip().upper() == exchange.strip().upper()
                 and item["currency"] == "USD"
                 and item["source"] == "twelve_data"
                 and isinstance(price, Decimal)

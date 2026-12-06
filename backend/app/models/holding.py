@@ -18,6 +18,7 @@ class HoldingCreate(BaseModel):
     ticker: str = Field(min_length=1, max_length=20)
     exchange: str = Field(min_length=1, max_length=20)
     currency: Literal["CAD", "USD"]
+    instrument_type: Literal["ETF", "Common Stock"] | None = None
     account: str | None = Field(default=None, min_length=1, max_length=100)
     quantity: PositiveDecimal | None = None
     average_cost: NonNegativeDecimal | None = None

@@ -69,8 +69,8 @@ def client() -> TestClient:
     repository = InMemoryHoldingRepository()
     app.dependency_overrides[get_holding_repository] = lambda: repository
     class QuoteService:
-        def validate_instrument(self, holding: HoldingCreate) -> bool:
-            return holding.ticker != "INVALID"
+        def find_instrument_type(self, holding: HoldingCreate) -> str | None:
+            return "ETF" if holding.ticker != "INVALID" else None
 
         def enrich(self, holdings: list[HoldingResponse]) -> list[dict]:
             return [{**item.model_dump(exclude_none=True), "quote_status": "unsupported_market"} for item in holdings]
@@ -99,6 +99,7 @@ def test_holding_crud_without_private_position_fields(client: TestClient) -> Non
     holding_id = created["holding_id"]
     assert created["ticker"] == "XGRO"
     assert created["exchange"] == "TSX"
+    assert created["instrument_type"] == "ETF"
     assert created["average_cost"] == "27.42"
     assert "quantity" not in created
     assert "account" not in created
@@ -142,6 +143,16 @@ def test_rejects_non_positive_quantity(client: TestClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_instrument_type_comes_from_catalog(client: TestClient) -> None:
+    holding = {"ticker": "VTI", "exchange": "NYSE ARCA", "currency": "USD"}
+    created = client.post("/holdings", json=holding)
+    assert created.status_code == 201
+    assert created.json()["instrument_type"] == "ETF"
+
+    mismatched = client.post("/holdings", json={**holding, "ticker": "VOO", "instrument_type": "Common Stock"})
+    assert mismatched.status_code == 422
 
 
 def test_missing_holding_returns_not_found(client: TestClient) -> None:
