@@ -2,7 +2,33 @@
 
 This summarizes completed project stages, not every Git commit.
 
-## Stage 7 — Foliolo frontend (in progress)
+## W1 account and portfolio review (local; pending owner acceptance)
+
+- Track holding counts for owner-created portfolios so deletion works while
+  they contain holdings; keep the legacy default portfolio behavior intact.
+- Reuse existing default-portfolio metadata when linking the owner account.
+- Retain a deleted-state visitor marker after cleanup to block account
+  recreation by an unexpired access token.
+- Add regression coverage for private Demo creation, account partition
+  ownership, owner metadata migration, count tracking, and deleted visitors.
+- Verify temporary owner portfolio CRUD and holding creation/deletion against
+  the local dev API; remove the test records afterward.
+- Allow deletion of the default or last portfolio with confirmation; show a
+  selection-based delete action on Home and a direct delete action on every
+  portfolio page.
+
+## np website and account access (prepared; not deployed)
+
+- Prepared private S3/CloudFront frontend hosting and a CloudFront VPC origin
+  for the internal EKS API. The distribution starts disabled.
+- Added Cognito email sign-up/sign-in, backend JWT verification, portfolio
+  ownership checks, and private, editable Demo portfolios for verified visitors.
+- Prepared a daily cleanup job that removes visitor accounts inactive for seven
+  days and unconfirmed sign-ups older than seven days.
+- Prepared an SNS notification for confirmed sign-ups from addresses other
+  than the owner's, and a release-only frontend publishing job.
+
+## Stage 7 — Foliolo frontend (complete locally)
 
 - Added a React/TypeScript/Vite frontend with the supplied pixel-art visual
   direction, a default-portfolio home view, holdings table, quote refresh,

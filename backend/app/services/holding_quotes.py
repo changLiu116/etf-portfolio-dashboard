@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from app.models.holding import HoldingCreate, HoldingResponse
 from app.repositories.quotes import QuoteRepository
+from app.repositories.market_budget import MarketCallBudget
 from app.services.twelve_data import MarketDataError, TwelveDataClient
 
 SUPPORTED_US_EXCHANGES = {
@@ -16,15 +17,17 @@ SUPPORTED_US_EXCHANGES = {
 
 
 class HoldingQuoteService:
-    def __init__(self, repository: QuoteRepository, client: TwelveDataClient | None) -> None:
+    def __init__(self, repository: QuoteRepository, client: TwelveDataClient | None,
+                 budget: MarketCallBudget | None = None) -> None:
         self._repository = repository
         self._client = client
+        self._budget = budget
         self._lock = Lock()
         self._minute_calls: deque[datetime] = deque()
         self._daily_calls = 0
         self._day = datetime.now(UTC).date()
 
-    def enrich(self, holdings: list[HoldingResponse]) -> list[dict]:
+    def enrich(self, holdings: list[HoldingResponse], visitor_sub: str | None = None) -> list[dict]:
         results = []
         quotes: dict[tuple[str, str], tuple[dict | None, str]] = {}
         for holding in holdings:
@@ -35,24 +38,26 @@ class HoldingQuoteService:
                 continue
             key = (holding.ticker, holding.exchange)
             if key not in quotes:
-                quotes[key] = self._quote(*key)
+                quotes[key] = self._quote(*key, visitor_sub=visitor_sub)
             quote, status = quotes[key]
             record.update(market_quote=quote, quote_status=status)
             results.append(record)
         return results
 
-    def find_instrument_type(self, holding: HoldingCreate) -> str | None:
+    def find_instrument_type(self, holding: HoldingCreate, visitor_sub: str | None = None) -> str | None:
         """Use one provider credit to identify an instrument before saving it."""
         if self._client is None:
             raise MarketDataError(503, "TWELVE_DATA_API_KEY is not configured")
         with self._lock:
             if not self._reserve_call(datetime.now(UTC)):
                 raise MarketDataError(429, "Market-data rate limit reached")
+            if self._budget is not None and not self._budget.reserve(visitor_sub):
+                raise MarketDataError(429, "Market-data rate limit reached")
             return self._client.find_instrument_type(
                 holding.ticker, holding.exchange, holding.currency
             )
 
-    def _quote(self, symbol: str, exchange: str) -> tuple[dict | None, str]:
+    def _quote(self, symbol: str, exchange: str, visitor_sub: str | None = None) -> tuple[dict | None, str]:
         with self._lock:
             cached = self._repository.get(symbol, exchange)
             now = datetime.now(UTC)
@@ -65,6 +70,8 @@ class HoldingQuoteService:
             if self._client is None:
                 return cached, "stale" if cached else "unavailable"
             if not self._reserve_call(now):
+                return cached, "stale" if cached else "unavailable"
+            if self._budget is not None and not self._budget.reserve(visitor_sub):
                 return cached, "stale" if cached else "unavailable"
             try:
                 quote = self._client.quote(symbol, exchange)

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AllocationChart from "./AllocationChart";
 import HoldingDialog from "./HoldingDialogs";
 import LoadingMark from "./LoadingMark";
-import { listHoldings } from "./api";
+import PortfolioDialog from "./PortfolioDialog";
+import { listHoldings, listPortfolios } from "./api";
+import { authEnabled, signOut } from "./auth";
 import { formatMoney, formatUpdatedAt, portfolioValue } from "./portfolio";
-import type { Holding, QuoteStatus } from "./types";
+import type { Holding, Portfolio, QuoteStatus } from "./types";
 import logo from "./assets/foliolo-logo-icon.png";
 import bannerArt from "./assets/portfolio-growth-banner.png";
-import shellArt from "./assets/home-shell-scene.png";
-import wavesArt from "./assets/home-waves-scene.png";
+import oceanArt from "./assets/home-ocean-shell-scene.png";
 import sproutArt from "./assets/sprout-tile.png";
 import mountainArt from "./assets/mountain-tile.png";
 import headingSpark from "./assets/heading-spark.png";
@@ -25,12 +26,17 @@ const quoteLabels: Record<QuoteStatus, string> = {
 };
 
 function pageFromPath(): Page {
-  return window.location.pathname.startsWith("/portfolios/default") ? "portfolio" : "home";
+  return window.location.pathname.startsWith("/portfolios/") ? "portfolio" : "home";
 }
 
-function goTo(page: Page) {
-  window.history.pushState(null, "", page === "portfolio" ? "/portfolios/default/" : "/home/");
+function goTo(page: Page, portfolioId?: string) {
+  window.history.pushState(null, "", page === "portfolio" && portfolioId ? `/portfolios/${encodeURIComponent(portfolioId)}/` : "/home/");
   window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+function portfolioIdFromPath(): string | null {
+  const match = window.location.pathname.match(/^\/portfolios\/([^/]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 function BellIcon() {
@@ -41,7 +47,7 @@ function UserIcon() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2H4Z" /></svg>;
 }
 
-function Navbar({ page }: { page: Page }) {
+function Navbar({ page, portfolios, selectedId }: { page: Page; portfolios: Portfolio[]; selectedId: string | null }) {
   const portfolioMenu = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -63,42 +69,46 @@ function Navbar({ page }: { page: Page }) {
           <details className="portfolio-nav" ref={portfolioMenu}>
             <summary className={page === "portfolio" ? "nav-link active pixel-frame" : "nav-link"}>Portfolios <span className="nav-chevron" aria-hidden="true">⌄</span></summary>
             <div className="portfolio-menu pixel-frame">
-              <button type="button" aria-current={page === "portfolio" ? "page" : undefined} onClick={() => { portfolioMenu.current!.open = false; goTo("portfolio"); }}>Default Portfolio</button>
-              <small>Additional portfolios will appear here when available.</small>
+              {portfolios.map((portfolio) => <button key={portfolio.portfolio_id} type="button" aria-current={selectedId === portfolio.portfolio_id && page === "portfolio" ? "page" : undefined} onClick={() => { portfolioMenu.current!.open = false; goTo("portfolio", portfolio.portfolio_id); }}>{portfolio.name}</button>)}
+              {portfolios.length === 0 && <small>No portfolios yet</small>}
             </div>
           </details>
         </div>
         <div className="nav-icons">
           <button className="icon-button" type="button" disabled aria-label="Notifications are coming later" title="Notifications are coming later"><BellIcon /></button>
-          <button className="icon-button" type="button" disabled aria-label="Profiles are coming later" title="Profiles are coming later"><UserIcon /></button>
+          <button className="icon-button" type="button" disabled={!authEnabled} onClick={() => void signOut()} aria-label={authEnabled ? "Sign out" : "Profiles are coming later"} title={authEnabled ? "Sign out" : "Profiles are coming later"}><UserIcon /></button>
         </div>
       </nav>
     </header>
   );
 }
 
-function HomePage({ holdings, loading, error, hasLoaded, onRetry, value }: { holdings: Holding[]; loading: boolean; error: string | null; hasLoaded: boolean; onRetry: () => void; value: ReturnType<typeof portfolioValue> }) {
+function HomePage({ portfolios, holdings, selectedId, loading, error, hasLoaded, onRetry, value, role, onCreated }: { portfolios: Portfolio[]; holdings: Holding[]; selectedId: string | null; loading: boolean; error: string | null; hasLoaded: boolean; onRetry: () => void; value: ReturnType<typeof portfolioValue>; role: "owner" | "visitor"; onCreated: (portfolio: Portfolio) => void }) {
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   return (
     <main className="home-page">
       <div className="home-content">
         <div className="home-heading">
           <h1>My Portfolios <img className="heading-spark" src={headingSpark} alt="" aria-hidden="true" /></h1>
-          <p>{loading ? "Loading portfolios…" : "1 portfolio"}</p>
+          <div className="home-toolbar"><p>{loading ? "Loading portfolios…" : `${portfolios.length} ${portfolios.length === 1 ? "portfolio" : "portfolios"}`}</p><div className="home-toolbar-actions"><button className="toolbar-action pixel-frame" type="button" disabled={role === "visitor" && portfolios.length >= 2} onClick={() => setCreating(true)}>＋ New Portfolio</button>{!loading && portfolios.length > 0 && <button className="toolbar-action pixel-frame" type="button" onClick={() => setDeleting(true)}>▤ Delete portfolio</button>}</div></div>
         </div>
         {error && <div className="inline-alert" role="alert">{error} {!hasLoaded && <button className="retry-link" type="button" onClick={onRetry}>Try again</button>}</div>}
         <div className="portfolio-list" aria-busy={loading}>
-          {loading ? <div className="portfolio-loading-frame pixel-frame"><LoadingMark /></div> : <button className="portfolio-row pixel-frame" type="button" onClick={() => goTo("portfolio")}
-              aria-label="Open Default Portfolio">
+          {loading ? <div className="portfolio-loading-frame pixel-frame"><LoadingMark /></div> : portfolios.map((portfolio) => <button key={portfolio.portfolio_id} className="portfolio-row pixel-frame" type="button" onClick={() => goTo("portfolio", portfolio.portfolio_id)}
+              aria-label={`Open ${portfolio.name}`}>
               <img className="portfolio-icon" src={mountainArt} alt="" aria-hidden="true" />
-              <span className="portfolio-row-name"><strong>Default Portfolio</strong><small>{hasLoaded ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : "Holdings unavailable"}</small></span>
-              {value && <span className="portfolio-row-value">{formatMoney(value.total, value.currency)}</span>}
+              <span className="portfolio-row-name"><strong>{portfolio.name}</strong><small>{portfolio.portfolio_id === selectedId && hasLoaded ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : "Open portfolio"}</small></span>
+              {portfolio.portfolio_id === selectedId && value && <span className="portfolio-row-value">{formatMoney(value.total, value.currency)}</span>}
               <span className="row-chevron" aria-hidden="true">›</span>
-            </button>}
+            </button>)}
         </div>
-        <p className="home-footnote">Additional portfolios and names will appear when portfolio management is available.</p>
+        {!loading && !error && portfolios.length === 0 && <p className="quiet-state">You don’t have a portfolio yet. Create one to get started.</p>}
+        {role === "visitor" && <p className="home-footnote">Visitor accounts can keep up to 2 portfolios with 20 tickers each.</p>}
       </div>
-      <img className="home-waves" src={wavesArt} alt="" aria-hidden="true" />
-      <img className="home-art" src={shellArt} alt="" aria-hidden="true" />
+      <img className="home-ocean-art" src={oceanArt} alt="" aria-hidden="true" />
+      {creating && <PortfolioDialog kind="create" onClose={() => setCreating(false)} onCreated={onCreated} />}
+      {deleting && <PortfolioDialog kind="delete" portfolios={portfolios} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); window.location.reload(); }} />}
     </main>
   );
 }
@@ -188,15 +198,17 @@ function HoldingsTable({ holdings, showValue, value, hasLoaded }: { holdings: Ho
   );
 }
 
-function PortfolioPage({ holdings, loading, error, updatedAt, onRefresh, value }: { holdings: Holding[]; loading: boolean; error: string | null; updatedAt: Date | null; onRefresh: () => Promise<void>; value: ReturnType<typeof portfolioValue> }) {
+function PortfolioPage({ portfolio, holdings, loading, error, updatedAt, onRefresh, onRenamed, value }: { portfolio: Portfolio | null; holdings: Holding[]; loading: boolean; error: string | null; updatedAt: Date | null; onRefresh: () => Promise<void>; onRenamed: (id: string, name: string) => void; value: ReturnType<typeof portfolioValue> }) {
   const [showValue, setShowValue] = useState(false);
   const [dialogKind, setDialogKind] = useState<"add" | "delete" | null>(null);
+  const [portfolioDialog, setPortfolioDialog] = useState<"rename" | "delete" | null>(null);
   const detailsVisible = showValue && value !== null;
   return (
     <main className="portfolio-page">
       <section className="portfolio-hero" aria-labelledby="portfolio-title">
         <div className="hero-copy">
-          <div className="portfolio-title-row"><img className="hero-icon" src={sproutArt} alt="" aria-hidden="true" /><div><h1 id="portfolio-title">Default Portfolio</h1><p>{updatedAt ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : loading ? "Loading holdings…" : "Holdings unavailable"}</p></div></div>
+          <div className="portfolio-title-row"><img className="hero-icon" src={sproutArt} alt="" aria-hidden="true" /><div><h1 id="portfolio-title">{portfolio?.name ?? "Portfolio"}</h1><p>{updatedAt ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : loading ? "Loading holdings…" : "Holdings unavailable"}</p></div></div>
+          {portfolio && <div className="portfolio-actions"><button type="button" className="toolbar-action pixel-frame" onClick={() => setPortfolioDialog("rename")}>Rename portfolio</button><button type="button" className="toolbar-action pixel-frame" onClick={() => setPortfolioDialog("delete")}>Delete portfolio</button></div>}
           {value && <div className="portfolio-total"><strong>{formatMoney(value.total, value.currency)}</strong><small>Estimated current value · {value.currency}</small></div>}
         </div>
         <div className="banner-art-wrap"><img src={bannerArt} alt="" aria-hidden="true" /></div>
@@ -226,18 +238,22 @@ function PortfolioPage({ holdings, loading, error, updatedAt, onRefresh, value }
           </>}
         </div>
       </section>
-      {dialogKind && <HoldingDialog kind={dialogKind} holdings={holdings} onClose={() => setDialogKind(null)} onChanged={onRefresh} />}
+      {dialogKind && portfolio && <HoldingDialog kind={dialogKind} holdings={holdings} portfolioId={portfolio.portfolio_id} onClose={() => setDialogKind(null)} onChanged={onRefresh} />}
+      {portfolioDialog && portfolio && <PortfolioDialog kind={portfolioDialog} portfolio={portfolio} onClose={() => setPortfolioDialog(null)} onRenamed={onRenamed} onDeleted={() => { setPortfolioDialog(null); goTo("home"); window.location.reload(); }} />}
     </main>
   );
 }
 
-export default function App() {
+export default function App({ role }: { role: "owner" | "visitor" }) {
   const [page, setPage] = useState<Page>(pageFromPath);
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(portfolioIdFromPath);
   const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [loadedPortfolioId, setLoadedPortfolioId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const pending = useRef(false);
+  const requestVersion = useRef(0);
 
   useEffect(() => {
     if (window.location.hash.startsWith("#/")) {
@@ -246,7 +262,7 @@ export default function App() {
     } else if (window.location.pathname === "/") {
       window.history.replaceState(null, "", "/home/");
     }
-    const onLocationChange = () => setPage(pageFromPath());
+    const onLocationChange = () => { setPage(pageFromPath()); setSelectedId(portfolioIdFromPath()); };
     onLocationChange();
     window.addEventListener("popstate", onLocationChange);
     return () => window.removeEventListener("popstate", onLocationChange);
@@ -254,29 +270,44 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "loading") return;
-    if (pending.current) return;
-    pending.current = true;
+    const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
     try {
-      const result = await listHoldings();
+      let selected = selectedId;
+      if (!selected || portfolios.length === 0) {
+        const available = await listPortfolios();
+        if (version !== requestVersion.current) return;
+        setPortfolios(available);
+        selected = available.find((item) => item.portfolio_id === selected)?.portfolio_id ?? available[0]?.portfolio_id ?? null;
+        if (page === "portfolio" && selected && selectedId !== selected) goTo("portfolio", selected);
+      }
+      if (!selected) {
+        setHoldings([]);
+        setLoadedPortfolioId(null);
+        setUpdatedAt(null);
+        if (page === "portfolio") goTo("home");
+        return;
+      }
+      const result = await listHoldings(selected);
+      if (version !== requestVersion.current) return;
       setHoldings(result);
+      setLoadedPortfolioId(selected);
       setUpdatedAt(new Date());
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The portfolio could not be loaded.");
+      if (version === requestVersion.current) setError(reason instanceof Error ? reason.message : "The portfolio could not be loaded.");
     } finally {
-      pending.current = false;
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
-  }, []);
+  }, [page, portfolios.length, selectedId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   const value = useMemo(() => portfolioValue(holdings), [holdings]);
 
   return <>
-    <Navbar page={page} />
+    <Navbar page={page} portfolios={portfolios} selectedId={selectedId} />
     {page === "home"
-      ? <HomePage holdings={holdings} loading={loading} error={error} hasLoaded={updatedAt !== null} onRetry={() => void refresh()} value={value} />
-      : <PortfolioPage holdings={holdings} loading={loading} error={error} updatedAt={updatedAt} onRefresh={refresh} value={value} />}
+      ? <HomePage portfolios={portfolios} holdings={holdings} selectedId={loadedPortfolioId} loading={loading} error={error} hasLoaded={updatedAt !== null} onRetry={() => void refresh()} value={value} role={role} onCreated={(portfolio) => { setPortfolios((current) => [...current, portfolio]); goTo("portfolio", portfolio.portfolio_id); }} />
+      : <PortfolioPage portfolio={portfolios.find((item) => item.portfolio_id === selectedId) ?? null} holdings={holdings} loading={loading} error={error} updatedAt={updatedAt} onRefresh={refresh} onRenamed={(id, name) => setPortfolios((current) => current.map((item) => item.portfolio_id === id ? { ...item, name } : item))} value={value} />}
   </>;
 }

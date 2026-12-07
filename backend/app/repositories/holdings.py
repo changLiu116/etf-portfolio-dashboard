@@ -26,6 +26,10 @@ class HoldingConflictError(Exception):
     """A holding changed after it was read."""
 
 
+class HoldingLimitError(Exception):
+    """A visitor portfolio already contains the maximum number of holdings."""
+
+
 class HoldingRepository:
     """Store and retrieve holdings from a DynamoDB table."""
 
@@ -34,6 +38,9 @@ class HoldingRepository:
         table_name: str,
         region_name: str,
         portfolio_id: str,
+        holding_limit: int | None = None,
+        owner_sub: str | None = None,
+        track_count: bool = False,
     ) -> None:
         self._table = boto3.resource(
             "dynamodb",
@@ -42,6 +49,10 @@ class HoldingRepository:
         self._client = boto3.client("dynamodb", region_name=region_name)
         self._table_name = table_name
         self._partition_key = f"PORTFOLIO#{portfolio_id}"
+        self._portfolio_id = portfolio_id
+        self._holding_limit = holding_limit
+        self._owner_sub = owner_sub
+        self._track_count = track_count or holding_limit is not None
 
     def create(self, holding: HoldingCreate) -> HoldingResponse:
         if self.has_duplicate(holding):
@@ -132,6 +143,7 @@ class HoldingRepository:
                 "ExpressionAttributeValues": {":expected": {"S": existing.updated_at.isoformat()}},
             }},
             {"Delete": {"TableName": self._table_name, "Key": self._serialize(self._identity_key(existing))}},
+            *([self._count_action(-1)] if self._track_count else []),
         ])
         return True
 
@@ -156,7 +168,28 @@ class HoldingRepository:
                 "TableName": self._table_name,
                 "Key": self._serialize(self._identity_key(old_identity)),
             }})
+        elif self._track_count:
+            actions.append(self._count_action(1))
         self._transact(actions)
+
+    def _count_action(self, delta: int) -> dict[str, Any]:
+        update: dict[str, Any] = {
+            "TableName": self._table_name,
+            "Key": self._serialize({"PK": self._partition_key, "SK": "METADATA"}),
+            "UpdateExpression": "ADD holding_count :delta",
+            "ConditionExpression": (
+                "attribute_exists(PK) AND holding_count < :limit"
+                if delta > 0 and self._holding_limit is not None
+                else "attribute_exists(PK) AND holding_count > :zero"
+                if delta < 0 else "attribute_exists(PK)"
+            ),
+            "ExpressionAttributeValues": {":delta": {"N": str(delta)}},
+        }
+        if delta > 0 and self._holding_limit is not None:
+            update["ExpressionAttributeValues"][":limit"] = {"N": str(self._holding_limit)}
+        elif delta < 0:
+            update["ExpressionAttributeValues"][":zero"] = {"N": "0"}
+        return {"Update": update}
 
     def _holding_put(
         self, holding: HoldingResponse, existing: HoldingResponse | None
@@ -174,6 +207,20 @@ class HoldingRepository:
         return put
 
     def _transact(self, actions: list[dict[str, Any]]) -> None:
+        if self._owner_sub is not None:
+            actions = [*actions, {"ConditionCheck": {
+                "TableName": self._table_name,
+                "Key": self._serialize({"PK": f"ACCOUNT#{self._owner_sub}", "SK": f"PORTFOLIO#{self._portfolio_id}"}),
+                "ConditionExpression": "attribute_exists(PK)",
+            }}]
+            if self._holding_limit is not None:
+                actions.append({"ConditionCheck": {
+                    "TableName": self._table_name,
+                    "Key": self._serialize({"PK": f"ACCOUNT#{self._owner_sub}", "SK": "STATE"}),
+                    "ConditionExpression": "#status = :active",
+                    "ExpressionAttributeNames": {"#status": "status"},
+                    "ExpressionAttributeValues": {":active": {"S": "active"}},
+                }})
         token = str(uuid4())
         for attempt in range(3):
             try:
@@ -194,6 +241,13 @@ class HoldingRepository:
                     for action in failed_actions
                 ):
                     raise DuplicateHoldingError() from exc
+                if any("Update" in action and action["Update"].get("UpdateExpression") == "ADD holding_count :delta" for action in failed_actions):
+                    if self._holding_limit is not None and any(
+                        "Update" in action and action["Update"].get("ExpressionAttributeValues", {}).get(":delta") == {"N": "1"}
+                        for action in failed_actions
+                    ):
+                        raise HoldingLimitError() from exc
+                    raise HoldingConflictError() from exc
                 if failed_actions:
                     raise HoldingConflictError() from exc
                 if any(reason.get("Code") == "TransactionConflict" for reason in reasons):

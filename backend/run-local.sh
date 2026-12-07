@@ -10,4 +10,5 @@ if [[ ! -f "$env_file" ]]; then
 fi
 
 cd "$backend_dir"
+export APP_ENV=local
 exec "$backend_dir/.venv/bin/uvicorn" app.main:app --reload --env-file "$env_file"

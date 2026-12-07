@@ -9,6 +9,10 @@ Project plans, requirements, decisions, and progress are in the
 
 ## Stage 7: local frontend
 
+The prepared np website, Cognito sign-in, visitor demo, and release publishing
+workflow are documented in `infrastructure/aws/np/web/README.md`. Those AWS
+resources are not deployed yet; the CloudFront template starts disabled.
+
 From the repository root, install the frontend dependencies and start Vite:
 
 ```bash
@@ -22,12 +26,14 @@ Open <http://127.0.0.1:5173>. Start the FastAPI backend separately on
 to the backend's existing routes. To check the production build, run
 `npm run build` from `frontend/`.
 
-The current Foliolo UI displays the configured default portfolio and its
-holdings, refreshes latest quotes, and supports adding or deleting a holding.
+The current Foliolo UI lists portfolios and their holdings, refreshes latest
+quotes, and supports adding or deleting a holding. In np, each verified visitor
+gets a private Demo portfolio, can keep up to two portfolios with 20 tickers
+each, and can rename or delete any of their portfolios.
 Adding a holding requires ticker, exchange, and currency; quantity is optional.
 Value and allocation appear only when every holding has a usable quote and
-quantity in the same currency. Portfolio names, returns, and instrument names
-need backend support and are not estimated by the frontend.
+quantity in the same currency. Returns and instrument names are not estimated
+by the frontend.
 
 ## Stage 1: local Python API
 
@@ -223,6 +229,7 @@ key file and AWS configuration:
 docker run --rm -p 8001:8000 \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp \
+  -e APP_ENV=local \
   --env-file backend/.env.local \
   -e AWS_REGION=us-east-2 \
   -v "$HOME/.aws:/tmp/.aws" \
