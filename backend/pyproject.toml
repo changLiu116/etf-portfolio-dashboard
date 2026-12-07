@@ -11,6 +11,7 @@ dependencies = [
     "boto3>=1.42,<2.0",
     "botocore[crt]>=1.44,<2.0",
     "fastapi>=0.129,<1.0",
+    "PyJWT[crypto]>=2.10,<3.0",
     "uvicorn[standard]>=0.41,<1.0",
 ]
 

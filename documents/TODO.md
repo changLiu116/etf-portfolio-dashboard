@@ -6,7 +6,22 @@
 - [x] Connect holdings reads, refresh, add, and delete to the existing API.
 - [x] Keep quantity optional; show value and allocation only when inputs are complete.
 - [ ] Review the frontend with the project owner before merging or deploying.
-- [ ] Add portfolio metadata, instrument names, and returns when backend APIs support them.
+- [x] Prepare per-account portfolio metadata and visitor-owned portfolio controls.
+- [ ] Add instrument names and returns when backend APIs support them.
+
+## np website setup (Lambda direction selected; design pending)
+
+- [ ] Design and test the Lambda API adapter, HTTP API route, and scoped IAM.
+- [ ] Replace the prepared EKS/NLB website templates and release deployment
+      steps with Lambda equivalents; do not deploy the old templates.
+- [ ] Design scheduled Lambda visitor cleanup and failure handling.
+- [ ] Create a disabled CloudFront/S3/Cognito/SNS stack after cost and security
+      review; confirm the owner's SNS email subscription.
+- [ ] Configure Cognito and release variables, publish a controlled `np.v*`
+      release, and verify auth and website artifacts before enabling the site.
+- [ ] Retire the existing EKS resources only after Lambda cutover is verified.
+- [ ] Verify owner and visitor isolation, private Demo creation, 2-portfolio and
+      20-ticker caps, seven-day expiry, and cleanup end to end.
 
 ## Next: Stage 6 `np` deployment
 
@@ -55,11 +70,13 @@
 
 ## Known follow-ups
 
-- [ ] Introduce a portfolio metadata item when portfolio creation/settings are
-      implemented.
+- [x] Prepare portfolio metadata and account directory items for portfolio CRUD.
 - [ ] Design immutable transaction records before adding transaction history.
 - [ ] Replace process-local provider credit limits before multiple workers use
       one Twelve Data key.
 - [ ] Add exchange holidays and early closes to quote refresh decisions.
-- [ ] Add authentication and portfolio ownership checks before multi-user use.
+- [x] Prepare Cognito authentication and portfolio ownership checks.
+- [x] Prepare distributed market-data credit limits for np.
+- [ ] Review cost and deploy the prepared Cognito WAF rate rule before opening
+      public registration; tune it with observed np traffic.
 - [ ] Review market-data display and redistribution rights before serving users.

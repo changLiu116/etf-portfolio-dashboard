@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.holdings import get_holding_quote_service, get_holding_repository
+from app.core.auth import Principal, require_portfolio_user
 from app.main import app
 from app.models.holding import HoldingCreate, HoldingResponse
 
@@ -68,11 +69,12 @@ class InMemoryHoldingRepository:
 def client() -> TestClient:
     repository = InMemoryHoldingRepository()
     app.dependency_overrides[get_holding_repository] = lambda: repository
+    app.dependency_overrides[require_portfolio_user] = lambda: Principal("local-owner", "owner")
     class QuoteService:
-        def find_instrument_type(self, holding: HoldingCreate) -> str | None:
+        def find_instrument_type(self, holding: HoldingCreate, visitor_sub: str | None = None) -> str | None:
             return "ETF" if holding.ticker != "INVALID" else None
 
-        def enrich(self, holdings: list[HoldingResponse]) -> list[dict]:
+        def enrich(self, holdings: list[HoldingResponse], visitor_sub: str | None = None) -> list[dict]:
             return [{**item.model_dump(exclude_none=True), "quote_status": "unsupported_market"} for item in holdings]
 
     app.dependency_overrides[get_holding_quote_service] = lambda: QuoteService()

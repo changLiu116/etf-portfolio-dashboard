@@ -1,25 +1,34 @@
 # Architecture
 
+The current np backend runs on EKS. On 2026-12-07 the product owner selected
+Lambda for the next np website stage. The EKS/NLB website templates below are
+prepared historical design and must not be deployed; W2 will replace them
+with a reviewed Lambda/API Gateway path before any cloud change.
+
 ## Current system
 
-The local FastAPI backend exposes `/health` and holdings CRUD. Routes validate
+The FastAPI backend exposes `/health`, `/me`, and holdings CRUD. Routes validate
 requests with Pydantic and use boto3 repositories to access the development
 DynamoDB table in `us-east-2`. `GET /holdings` also combines stored holdings
 with cached or newly fetched Twelve Data quotes. Other holding endpoints return
-stored holding data only. The frontend has not been implemented.
+stored holding data only. The React/TypeScript frontend is implemented locally;
+np hosting is prepared in `infrastructure/aws/np/web/`.
 
 ## DynamoDB table
 
-`etf-portfolio-dashboard-dev` is currently the project's only DynamoDB table.
+Development and np have separate DynamoDB tables with the same schema.
 It has a string partition key `PK`, string sort key `SK`, and on-demand billing.
 Different item types use different key values in the same table:
 
 | Item | PK | SK | Status |
 | --- | --- | --- | --- |
-| Holding | `PORTFOLIO#default` | `HOLDING#<generated-holding-uuid>` | Implemented |
-| Holding uniqueness marker | `PORTFOLIO#default` | `HOLDING_IDENTITY#<identity-hash>` | Implemented |
+| Account state | `ACCOUNT#<Cognito-sub>` | `STATE` | Prepared; portfolio count and visitor expiry |
+| Account portfolio directory | `ACCOUNT#<Cognito-sub>` | `PORTFOLIO#<portfolio-id>` | Prepared; name and creation time |
+| Portfolio metadata | `PORTFOLIO#<portfolio-id>` | `METADATA` | Prepared; owner and holding count |
+| Holding | `PORTFOLIO#<portfolio-id>` | `HOLDING#<generated-holding-uuid>` | Implemented |
+| Holding uniqueness marker | `PORTFOLIO#<portfolio-id>` | `HOLDING_IDENTITY#<identity-hash>` | Implemented |
 | Latest Twelve Data quote | `QUOTE#TWELVE_DATA#<exchange>#<ticker>` | `LATEST` | Implemented in code; created on a successful refresh |
-| Portfolio metadata | `PORTFOLIO#<portfolio-id>` | `METADATA` | Planned; no item created yet |
+| Market-data budget | `MARKET_BUDGET#GLOBAL` or `MARKET_BUDGET#VISITOR#<sub>` | `MINUTE#<UTC-minute>` or `DAY#<UTC-day>` | Prepared; transactional provider-call limits |
 
 A holding uses, for example:
 
@@ -35,8 +44,21 @@ average cost. Numeric position values use Python `Decimal` and DynamoDB
 Number attributes. Omitted optional attributes are not persisted.
 
 Listing uses a query for the portfolio PK and `HOLDING#` SK prefix. Individual
-reads use the exact PK and SK. The API currently gets the portfolio ID from
-configuration; there is no user authentication yet.
+reads use the exact PK and SK. Local development uses the configured portfolio
+ID. The prepared np authentication verifies Cognito access tokens. The owner's
+existing holdings remain under `PORTFOLIO#default`. Each confirmed visitor
+has a separate account partition keyed by their Cognito `sub`, a private Demo
+portfolio with sample tickers, and can create one more portfolio. Names are
+attributes and can be changed without changing keys. Before every holdings
+request, the backend confirms that the selected portfolio appears in that
+user's account directory. A visitor can store at most 20 holdings in each
+portfolio; transactionally updated counters prevent concurrent requests from
+bypassing the two limits. New owner-created portfolios also track holding
+counts so a portfolio containing holdings can be deleted consistently. The
+legacy owner default portfolio keeps its existing records until explicitly
+deleted. Its stored count is reconciled with actual holdings during deletion.
+An account may have zero portfolios after deleting its last one; account
+state remains so the default or Demo is not silently recreated.
 
 ## Holding creation and uniqueness
 
@@ -60,8 +82,26 @@ transaction; deleting a holding deletes its marker. Conditional writes guard
 against concurrent changes. The holding list query uses the `HOLDING#` prefix,
 so marker items do not appear in API results.
 
-Holding list queries now follow DynamoDB pagination. Ownership and access
-checks will be required before multiple users are supported.
+Holding list queries follow DynamoDB pagination. The account directory is
+queried when listing portfolios and checked with a consistent read before
+accessing holdings. Visitor account state stores `last_seen_at` and
+`expires_at`. Each API visit extends expiry seven days from that visit. A
+daily, separately permissioned EKS CronJob marks expired visitors as deleting,
+removes their portfolio records and Cognito user, and removes unconfirmed
+sign-ups older than seven days. A deleting account cannot make new holding
+writes; incomplete cleanup is retried on the next run. After successful
+cleanup, a small `STATE` item remains with `status=deleted`; this prevents a
+still-valid access token from recreating the same visitor account. The
+expired visitor's portfolio records are removed.
+
+In np, a DynamoDB transaction reserves a global minute credit, global daily
+credit, and visitor daily credit before a Twelve Data request. This is shared
+across API workers. Current limits are 8 provider requests per minute,
+700 per UTC day globally, and 40 per UTC day per visitor. Quote requests use
+cached data or show unavailable when the budget is exhausted. Budget records
+use DynamoDB TTL after two days; the np table template enables TTL on `ttl`.
+These are application safety limits, not a guarantee of provider billing or
+coverage. Public sign-up still needs a separately reviewed abuse control.
 
 ## Local backend container
 
@@ -123,8 +163,10 @@ secret. The Secrets Store CSI driver supplies `TWELVE_DATA_API_KEY` to the
 process through a synced Kubernetes Secret. The service has no public load
 balancer; the first verification used `kubectl port-forward`. The EKS
 cluster and one `t3.small` worker are running in `us-east-2`. The backend has
-no public URL; a future frontend outside the cluster will need an HTTPS
-entry point before it can call this API.
+no public URL today. The prepared website route uses a private S3 bucket
+behind CloudFront. Its `/api/*` behavior forwards to an internal NLB via a
+CloudFront VPC origin; the backend validates Cognito JWTs. The distribution
+starts disabled until an authenticated release has been verified.
 The release tag is an input to `render_backend.py`; it queries ECR and writes
 a manifest with the exact image digest, leaving the base template unchanged.
 The np secret is named `etf-portfolio-dashboard-api-keys-np` and stores a JSON key/value
@@ -168,11 +210,12 @@ TTL and remain available as stale fallbacks. A local `backend/.env.local` file
 supplies `TWELVE_DATA_API_KEY` to `backend/run-local.sh`; Git ignores the local
 file. The key is never stored in a quote item or returned by the API.
 
-The current process keeps a local guard of at most eight quote calls per minute
-and 700 per UTC day. It does not coordinate across multiple processes or
-survive restarts. Market-open detection covers weekdays and hours but does not
-yet account for US market holidays or early closes. A shared quota mechanism
-and exchange calendar are needed before scaling the backend.
+The current process retains a local guard of at most eight provider calls per
+minute and 700 per UTC day. In np, DynamoDB transactions add shared counters
+across processes, including a daily visitor budget. Market-open detection
+covers weekdays and hours but does not yet account for US market holidays or
+early closes. The configured budget must be checked against the provider plan
+before public release.
 
 ## Planned daily price charts
 
@@ -184,21 +227,20 @@ not separate stored datasets. Historical storage has not been implemented;
 if caching is needed, yearly chunks per instrument and interval are a candidate.
 Intraday charts and their storage and licensing costs are deferred.
 
-## Future portfolio metadata
+## Portfolio metadata
 
-Keep a separate item for portfolio-wide attributes when portfolio creation or
-user accounts are built:
+Each account-owned portfolio has a separate metadata item:
 
 ```text
 PK = PORTFOLIO#<portfolio-uuid>
 SK = METADATA
 ```
 
-It may hold the owner user ID, name, base currency, status, and timestamps.
-Holdings share the portfolio PK and use `HOLDING#<uuid>` sort keys. User,
-portfolio, and holding IDs identify different entities. Ownership must be
-checked by the backend when authentication is introduced. The metadata item is
-a design decision, not an item currently created by the API.
+It currently holds owner `sub` and holding count. The portfolio name and
+creation time live in the account directory item, which supports listing by
+account. Holdings share the portfolio PK and use `HOLDING#<uuid>` sort keys.
+The owner keeps the legacy `default` portfolio ID so existing holdings are
+preserved.
 
 ## Future transactions and market-data features
 

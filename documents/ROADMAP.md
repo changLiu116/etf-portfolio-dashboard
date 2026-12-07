@@ -8,8 +8,8 @@
 | 4 | Containerize the backend and test locally | Complete |
 | 5 | Push the backend image to an `np` Amazon ECR repository | Complete |
 | 6 | Deploy the backend to `np` Amazon EKS, then compare with GKE | In progress: np backend deployed and verified; GKE comparison remains |
-| 7 | Build the React/TypeScript/Vite frontend | In progress: Foliolo home, holdings, and add/delete flows implemented locally |
-| 8 | CI/CD and production hardening | In progress: release-based np image publishing and rollout; production remains |
+| 7 | Build the React/TypeScript/Vite frontend | Complete locally; np hosting, Cognito sign-in, private visitor portfolios, and cleanup prepared for review |
+| 8 | CI/CD and production hardening | In progress: release-based np backend rollout and prepared frontend publishing; production remains |
 
 ## Market data scope
 
@@ -23,7 +23,7 @@ usable quote and quantity in the same currency. Canadian quote coverage and
 CAD/USD conversion remain later decisions.
 
 Future extensions include ETF research resources, watchlists, transaction
-history, portfolio metadata and user accounts, CAD/USD display conversion,
+history, CAD/USD display conversion,
 alerts, and exploratory analytics. Their timing and detailed design remain open.
 
 The `np` deployment comes before production. It will supply the same

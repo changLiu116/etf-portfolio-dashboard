@@ -4,30 +4,51 @@ from functools import lru_cache
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from app.core.auth import Principal, require_portfolio_user
 from app.core.config import Settings, get_settings
 from app.models.holding import HoldingCreate, HoldingResponse, HoldingWithQuoteResponse
 from app.repositories.holdings import (
     DuplicateHoldingError,
     HoldingConflictError,
+    HoldingLimitError,
     HoldingRepository,
 )
+from app.api.portfolios import get_portfolio_repository
+from app.repositories.portfolios import PortfolioRepository
 from app.repositories.quotes import QuoteRepository
+from app.repositories.market_budget import MarketCallBudget
 from app.services.holding_quotes import HoldingQuoteService
 from app.services.twelve_data import MarketDataError, TwelveDataClient
 
-router = APIRouter(prefix="/holdings", tags=["holdings"])
+router = APIRouter(prefix="/holdings", tags=["holdings"], dependencies=[Depends(require_portfolio_user)])
 
 
 def get_holding_repository(
     settings: Annotated[Settings, Depends(get_settings)],
+    principal: Annotated[Principal, Depends(require_portfolio_user)],
+    portfolios: Annotated[PortfolioRepository, Depends(get_portfolio_repository)],
+    portfolio_id: Annotated[str | None, Query()] = None,
 ) -> HoldingRepository:
     """Build the repository using environment-based AWS configuration."""
+    if portfolio_id is None:
+        if principal.role == "owner":
+            portfolio_id = settings.portfolio_id
+        else:
+            available = portfolios.list(principal)
+            portfolio_id = available[0]["portfolio_id"] if available else None
+    if portfolio_id is None:
+        raise HTTPException(status_code=404, detail="Portfolio not found")
+    if not portfolios.owns(principal, portfolio_id):
+        raise HTTPException(status_code=404, detail="Portfolio not found")
     return HoldingRepository(
         table_name=settings.dynamodb_table_name,
         region_name=settings.aws_region,
-        portfolio_id=settings.portfolio_id,
+        portfolio_id=portfolio_id,
+        holding_limit=20 if principal.role == "visitor" else None,
+        owner_sub=principal.sub,
+        track_count=principal.role == "visitor" or portfolio_id != settings.portfolio_id,
     )
 
 
@@ -47,6 +68,7 @@ def get_holding_quote_service(settings: Annotated[Settings, Depends(get_settings
     return HoldingQuoteService(
         QuoteRepository(settings.dynamodb_table_name, settings.aws_region),
         client,
+        MarketCallBudget(settings.dynamodb_table_name, settings.aws_region) if settings.environment == "np" else None,
     )
 
 
@@ -58,13 +80,14 @@ def get_holding_quote_service(settings: Annotated[Settings, Depends(get_settings
 )
 def create_holding(
     holding: HoldingCreate,
+    principal: Annotated[Principal, Depends(require_portfolio_user)],
     repository: RepositoryDependency,
     quotes: Annotated[HoldingQuoteService, Depends(get_holding_quote_service)],
 ) -> HoldingResponse:
     if repository.has_duplicate(holding):
         raise HTTPException(status_code=409, detail="Holding already exists in this account")
     try:
-        instrument_type = quotes.find_instrument_type(holding)
+        instrument_type = quotes.find_instrument_type(holding, principal.sub if principal.role == "visitor" else None)
         if instrument_type is None or (holding.instrument_type is not None and holding.instrument_type != instrument_type):
             raise HTTPException(
                 status_code=422,
@@ -76,6 +99,8 @@ def create_holding(
         raise HTTPException(status_code=409, detail="Holding already exists in this account") from exc
     except HoldingConflictError as exc:
         raise HTTPException(status_code=409, detail="Holding changed during this request") from exc
+    except HoldingLimitError as exc:
+        raise HTTPException(status_code=409, detail="This portfolio already has 20 tickers") from exc
     except MarketDataError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
@@ -86,10 +111,11 @@ def create_holding(
     response_model_exclude_none=True,
 )
 def list_holdings(
+    principal: Annotated[Principal, Depends(require_portfolio_user)],
     repository: RepositoryDependency,
     quotes: Annotated[HoldingQuoteService, Depends(get_holding_quote_service)],
 ) -> list[dict]:
-    return quotes.enrich(repository.list())
+    return quotes.enrich(repository.list(), principal.sub if principal.role == "visitor" else None)
 
 
 @router.get(
@@ -115,6 +141,7 @@ def get_holding(
 def update_holding(
     holding_id: UUID,
     holding: HoldingCreate,
+    principal: Annotated[Principal, Depends(require_portfolio_user)],
     repository: RepositoryDependency,
     quotes: Annotated[HoldingQuoteService, Depends(get_holding_quote_service)],
 ) -> HoldingResponse:
@@ -127,7 +154,7 @@ def update_holding(
     type_changed = holding.instrument_type is not None and holding.instrument_type != existing.instrument_type
     if identity_changed or type_changed:
         try:
-            instrument_type = quotes.find_instrument_type(holding)
+            instrument_type = quotes.find_instrument_type(holding, principal.sub if principal.role == "visitor" else None)
             if instrument_type is None or (holding.instrument_type is not None and holding.instrument_type != instrument_type):
                 raise HTTPException(
                     status_code=422,

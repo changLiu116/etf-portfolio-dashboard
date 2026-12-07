@@ -4,9 +4,10 @@ import type { Holding } from "./types";
 
 type DialogKind = "add" | "delete";
 
-export default function HoldingDialog({ kind, holdings, onClose, onChanged }: {
+export default function HoldingDialog({ kind, holdings, portfolioId, onClose, onChanged }: {
   kind: DialogKind;
   holdings: Holding[];
+  portfolioId: string;
   onClose: () => void;
   onChanged: () => Promise<void>;
 }) {
@@ -37,10 +38,10 @@ export default function HoldingDialog({ kind, holdings, onClose, onChanged }: {
         const normalizedExchange = exchange.trim().toUpperCase();
         if (!normalizedTicker || !normalizedExchange) throw new Error("Ticker and exchange are required.");
         if (quantity && (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0)) throw new Error("Quantity must be greater than zero.");
-        await addHolding({ ticker: normalizedTicker, exchange: normalizedExchange, currency, ...(quantity.trim() ? { quantity: quantity.trim() } : {}) });
+        await addHolding(portfolioId, { ticker: normalizedTicker, exchange: normalizedExchange, currency, ...(quantity.trim() ? { quantity: quantity.trim() } : {}) });
       } else {
         if (!selectedId) throw new Error("Select a holding to delete.");
-        await deleteHolding(selectedId);
+        await deleteHolding(portfolioId, selectedId);
       }
       onClose();
       void onChanged();

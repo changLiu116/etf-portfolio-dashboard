@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 
 from app.api.holdings import get_holding_quote_service
+from app.api.portfolios import get_portfolio_repository
 from app.core.config import Settings, get_settings
 from app.main import app
 
@@ -34,6 +35,7 @@ def test_holdings_refresh_then_reuse_quote_without_second_provider_call() -> Non
     }
     settings = Settings("us-east-2", "test-table", "default", "test-key")
     app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_portfolio_repository] = lambda: Mock(owns=lambda _principal, _id: True)
     get_holding_quote_service.cache_clear()
     try:
         with patch("app.repositories.holdings.boto3.resource", return_value=resource), patch(

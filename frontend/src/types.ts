@@ -1,5 +1,12 @@
 export type Currency = "CAD" | "USD";
 
+export interface Portfolio {
+  portfolio_id: string;
+  name: string;
+  created_at: string;
+  is_default: boolean;
+}
+
 export type QuoteStatus =
   | "cached"
   | "refreshed"
