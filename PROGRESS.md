@@ -10,16 +10,15 @@ state. Historical stage detail remains in `documents/ROADMAP.md` and
 | --- | --- | --- |
 | W0 workflow baseline | Accepted by user's instruction to proceed | See `docs/deliveries/W0-workflow-baseline.md` |
 | W1 account and portfolio flow | Accepted by user after local review and deletion check | See `docs/deliveries/W1-account-portfolio-flow.md` |
-| W2 Lambda-backed np website | Approved direction; Lambda plan and implementation pending | Existing EKS-based deployment review is superseded; no new resources deployed |
+| W2 Lambda-backed np website | Approved direction; implementation in progress | Existing EKS-based deployment review is superseded; no new resources deployed |
 | W3 daily history | Proposed | Provider cost and data semantics need review |
 | W4 production | Proposed | Architecture and cost need approval |
 
 ## Repository audit
 
-- Current branch: `feat/auth-flow`.
-- Working tree contains substantial modified and untracked application and
-  infrastructure files. They predate W0 and are preserved. No commit or push
-  was made for W0.
+- Current branch: `feat/np-lambda-hosting`, fast-forwarded to merged
+  `origin/main` commit `dde82df`. W2 files are uncommitted. Superseded local
+  EKS/NLB preparation remains in the worktree and must stay out of the W2 PR.
 - Backend: FastAPI, DynamoDB holdings/quote repositories, Twelve Data latest
   prices, and local auth/portfolio/visitor additions on the working branch.
 - Frontend: React/TypeScript/Vite home and portfolio pages; approved pixel-art
@@ -71,36 +70,36 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   creates a new one. Browser layout and Cognito account flows remain manual
   checks. No np website resources were deployed.
 
-## W2 predeployment review
+## W2 Lambda preparation and verification
 
-The user selected Lambda instead of the proposed EKS/NLB website design. The
-EKS-based review in `docs/W2-np-deployment-review.md` is retained locally as
-historical analysis and is not an authorization to deploy those templates.
-Revise W2 for Lambda after the portfolio CRUD changes are pushed.
-
-- Read-only AWS inventory: `etf-dashboard-np` EKS cluster is active; the np
-  website stack, Cognito pool, and internal API NLB are absent. Its single
-  active worker is `t3.small`; the np table, API-key secret, and GitHub OIDC
-  provider exist. Free node capacity has not yet been measured.
-- AWS CloudFormation `ValidateTemplate` passed for `site.yaml` and
-  `signup-waf.yaml`. The referenced API cache policy disables caching, and
-  the origin request policy forwards all viewer headers, cookies, and query
-  strings. EKS deployment-tool tests: 7 passed.
-- A costed sequence, security checks, stop conditions, and rollback approach
-  are in `docs/W2-np-deployment-review.md`. The internal NLB adds roughly
-  US$16.43/month before usage; WAF would add roughly US$6/month before
-  requests. Current regional/account pricing and billing still require review.
-- W2 preparation validation: `cd backend && .venv/bin/pytest -q` — 43 passed;
-  `python3 -m unittest discover -s infrastructure/aws/np/eks -p 'test_*.py'`
-  — 7 passed; `cd frontend && npm run build` — passed; `git diff --check` —
-  passed. A live `kubectl` capacity check could not run because this shell's
-  kubeconfig needs the `aws` CLI credential plugin, which is not installed on
-  the path. The AWS nodegroup API confirms one active `t3.small` worker but
-  does not measure free pod capacity.
-- Remaining: obtain explicit authorization for paid resources and public
-  exposure, inspect EKS capacity and IAM, narrow the visitor cleanup Cognito
-  policy to the actual pool, create resources, run a controlled `np.v*`
-  release, and verify browser/owner/visitor/cleanup acceptance.
+- The portfolio CRUD/auth PR merged at `dde82df`; this branch was fast-forwarded
+  to it. The W2 Lambda changes are prepared for a separate review. No W2
+  release, AWS resource creation, or public exposure has occurred.
+- Implemented FastAPI/Mangum API and scheduled cleanup handlers, one Lambda
+  image, HTTP API/CloudFront/S3/Cognito/SNS template, and release-only Lambda
+  and frontend jobs. The old EKS/NLB proposal is superseded. The site, public
+  registration, and cleanup schedule default to disabled.
+- Local API Gateway v2 event tests cover valid owner/visitor JWT fixtures,
+  missing, wrong-client, wrong-issuer, wrong-token-use, expired, invalid-signature,
+  and malformed tokens. These are local signed fixtures with a mocked JWKS
+  lookup, not a live Cognito sign-in test.
+- Final local commands and results: `backend/.venv/bin/pytest -q backend/tests`
+  — 48 passed, one Mangum event-loop deprecation warning;
+  `backend/.venv/bin/python -m unittest discover -s infrastructure/aws/np/lambda_api -p 'test_*.py'`
+  — 4 passed; the analogous EKS regression command — 7 passed;
+  `cd frontend && npm run build` — passed. The `linux/amd64` Lambda image built
+  locally; its runtime emulator returned `/health` 200 and `/me` 401 without
+  or with a malformed token. Read-only CloudFormation `ValidateTemplate`
+  accepted `site-lambda.yaml` with nine parameters. Template validation does
+  not prove stack creation or routing. A final `--provenance=false` image build
+  exported one amd64 image manifest (no OCI index).
+- The current cost, security, deployment, and rollback proposal is in
+  `docs/W2-lambda-deployment-review.md`. The existing EKS backend remains live.
+- Remaining: final selective diff/security review, PR preparation, a check of
+  the current AWS bill and resources, explicit authorization for paid resources,
+  release and public exposure, real Cognito/browser checks, disposable-account
+  cleanup test, cost observation, and W2 delivery report. W2 is pending live
+  acceptance.
 
 ## Decisions and constraints carried forward
 

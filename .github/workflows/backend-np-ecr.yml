@@ -1,4 +1,4 @@
-name: Publish and deploy np backend
+name: Publish and deploy np Lambda API
 
 on:
   release:
@@ -28,13 +28,25 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          python -c 'import sys; sys.path.insert(0, "infrastructure/aws/np/eks"); from render_backend import TAG_PATTERN; sys.exit(0 if TAG_PATTERN.fullmatch(sys.argv[1]) else "Expected a tag like np.v0.0.2")' "$RELEASE_TAG"
+          python -c 'import re,sys; sys.exit(0 if re.fullmatch(r"np\.v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][A-Za-z0-9.-]+)?", sys.argv[1]) else "Expected a tag like np.v0.0.2")' "$RELEASE_TAG"
       - name: Run backend tests
         run: |
           python -m pip install -e './backend[dev]'
           python -m pytest -q backend/tests
       - name: Test np deployment tooling
-        run: python -m unittest discover -s infrastructure/aws/np/eks -p 'test_*.py'
+        run: |
+          python -m unittest discover -s infrastructure/aws/np/eks -p 'test_*.py'
+          python -m unittest discover -s infrastructure/aws/np/lambda_api -p 'test_*.py'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
   publish_np:
     if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
     needs: verify
@@ -44,15 +56,12 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      - name: Build and smoke-test release image
+      - name: Build and smoke-test Lambda release image
         run: |
-          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" -t etf-portfolio-backend:release backend
-          trap 'docker stop backend-smoke >/dev/null 2>&1 || true' EXIT
-          docker run --rm -d --name backend-smoke -p 127.0.0.1:8000:8000 etf-portfolio-backend:release
-          if ! curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/health; then
-            docker logs backend-smoke
-            exit 1
-          fi
+          docker build --platform linux/amd64 --provenance=false -f backend/Dockerfile.lambda --label "org.opencontainers.image.revision=$GITHUB_SHA" -t etf-portfolio-lambda:release backend
+          trap 'docker stop lambda-smoke >/dev/null 2>&1 || true' EXIT
+          docker run --rm -d --name lambda-smoke -p 127.0.0.1:9000:8080 -e APP_ENV=np -e COGNITO_USER_POOL_ID=smoke -e COGNITO_APP_CLIENT_ID=smoke -e COGNITO_ALLOWED_SUB=smoke etf-portfolio-lambda:release
+          python infrastructure/aws/np/lambda_api/smoke_container.py
       - name: Assume np ECR publishing role
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
@@ -60,33 +69,80 @@ jobs:
           role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-ecr-publisher
       - name: Publish verified release image
         env:
-          ECR_IMAGE_TAG: ${{ github.event.release.tag_name }}
-          ECR_SOURCE_IMAGE: etf-portfolio-backend:release
-        run: ./backend/scripts/push_ecr_np.sh
-  deploy_np:
-    if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v')
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          ECR_SOURCE_IMAGE: etf-portfolio-lambda:release
+        run: |
+          export ECR_IMAGE_TAG="${RELEASE_TAG}-lambda"
+          ./backend/scripts/push_ecr_np.sh
+  deploy_lambda_np:
+    if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v') && vars.NP_LAMBDA_API_FUNCTION != '' && vars.NP_LAMBDA_CLEANUP_FUNCTION != '' && vars.NP_HTTP_API_ENDPOINT != ''
     needs: publish_np
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: np-backend-deployment
+      group: np-lambda-deployment
       cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      - uses: azure/setup-kubectl@v4
+      - uses: actions/setup-python@v5
         with:
-          version: 'v1.37.3'
-      - name: Assume np deployment role
+          python-version: '3.12'
+      - name: Install Lambda deployment client
+        run: python -m pip install 'boto3>=1.42,<2.0'
+      - name: Assume np Lambda deployment role
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           aws-region: us-east-2
-          role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-eks-deployer
-      - name: Configure np cluster access
-        run: aws eks update-kubeconfig --region us-east-2 --name etf-dashboard-np
-      - name: Deploy release image and verify rollout
+          role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-lambda-deployer
+      - name: Deploy image to API and cleanup functions
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: python3 infrastructure/aws/np/eks/deploy_release.py --tag "$RELEASE_TAG"
+          API_FUNCTION: ${{ vars.NP_LAMBDA_API_FUNCTION }}
+          CLEANUP_FUNCTION: ${{ vars.NP_LAMBDA_CLEANUP_FUNCTION }}
+          HTTP_API_ENDPOINT: ${{ vars.NP_HTTP_API_ENDPOINT }}
+        run: python3 infrastructure/aws/np/lambda_api/deploy_release.py --tag "$RELEASE_TAG" --api-function "$API_FUNCTION" --cleanup-function "$CLEANUP_FUNCTION" --health-url "$HTTP_API_ENDPOINT"
+  publish_frontend_np:
+    if: startsWith(github.event.release.name, 'np.v') && startsWith(github.event.release.tag_name, 'np.v') && vars.NP_FRONTEND_BUCKET != '' && vars.NP_CLOUDFRONT_DISTRIBUTION_ID != '' && vars.NP_COGNITO_USER_POOL_ID != '' && vars.NP_COGNITO_APP_CLIENT_ID != '' && vars.NP_COGNITO_LOGIN_DOMAIN != ''
+    needs: [verify, deploy_lambda_np]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: np-frontend-deployment
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build np website with Cognito sign-in
+        working-directory: frontend
+        env:
+          VITE_COGNITO_USER_POOL_ID: ${{ vars.NP_COGNITO_USER_POOL_ID }}
+          VITE_COGNITO_APP_CLIENT_ID: ${{ vars.NP_COGNITO_APP_CLIENT_ID }}
+          VITE_COGNITO_LOGIN_DOMAIN: ${{ vars.NP_COGNITO_LOGIN_DOMAIN }}
+        run: |
+          npm ci
+          npm run build
+      - name: Assume np frontend publishing role
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-region: us-east-2
+          role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-frontend-publisher
+      - name: Publish assets and entry page
+        env:
+          BUCKET: ${{ vars.NP_FRONTEND_BUCKET }}
+          DISTRIBUTION_ID: ${{ vars.NP_CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          aws s3 sync frontend/dist/assets "s3://$BUCKET/assets" --cache-control 'public,max-age=31536000,immutable'
+          aws s3 cp frontend/dist/index.html "s3://$BUCKET/index.html" --cache-control 'no-cache,no-store,must-revalidate' --content-type text/html
+          if [ "$(aws cloudfront get-distribution --id "$DISTRIBUTION_ID" --query 'Distribution.DistributionConfig.Enabled' --output text)" = True ]; then
+            aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
+          fi

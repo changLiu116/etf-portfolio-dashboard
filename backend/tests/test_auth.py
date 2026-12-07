@@ -57,6 +57,7 @@ def test_np_requires_valid_token_and_keeps_visitor_identity() -> None:
                 assert client.get("/me", headers=visitor).json() == {"role": "visitor"}
                 assert client.post("/holdings", headers=visitor, json={"ticker": "VOO", "exchange": "NYSE", "currency": "USD"}).status_code == 201
                 assert client.get("/me", headers={"Authorization": f"Bearer {token('visitor-sub', client_id='wrong')}"}).status_code == 401
+                assert client.get("/me", headers={"Authorization": f"Bearer {token('')}"}).status_code == 401
                 assert client.get("/me", headers={"Authorization": f"Bearer {token('visitor-sub', exp=datetime.now(timezone.utc) - timedelta(seconds=1))}"}).status_code == 401
         finally:
             app.dependency_overrides.clear()
