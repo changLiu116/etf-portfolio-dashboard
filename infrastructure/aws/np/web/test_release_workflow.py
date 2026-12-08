@@ -10,6 +10,8 @@ import yaml
 
 
 WORKFLOW = Path(__file__).resolve().parents[4] / ".github/workflows/backend-np-ecr.yml"
+BOOTSTRAP = Path(__file__).resolve().parent / "bootstrap_frontend.sh"
+SITE_TEMPLATE = Path(__file__).resolve().parent / "site-lambda.yaml"
 
 
 def release_steps() -> tuple[str, str]:
@@ -19,6 +21,35 @@ def release_steps() -> tuple[str, str]:
 
 
 class FrontendReleaseGateTests(unittest.TestCase):
+    def test_signup_trigger_is_opt_in_and_permission_is_pool_scoped(self):
+        resources = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)["Resources"]
+        pool = resources["UserPool"]
+        permission = resources["CognitoInvokeAlertPermission"]
+        self.assertNotIn("DependsOn", pool)
+        self.assertEqual(pool["Properties"]["LambdaConfig"], [
+            "EnableSignups", {"PostConfirmation": "SignupAlertFunction.Arn"}, "AWS::NoValue"
+        ])
+        self.assertEqual(permission["Properties"]["SourceArn"], "UserPool.Arn")
+
+    def test_bootstrap_refuses_enabled_distribution_before_build_or_upload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            aws = root / "aws"
+            aws.write_text("#!/usr/bin/env bash\necho True\n")
+            aws.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{root}:{os.environ['PATH']}",
+                "NP_FRONTEND_BUCKET": "mock-bucket",
+                "NP_CLOUDFRONT_DISTRIBUTION_ID": "mock-distribution",
+                "NP_COGNITO_USER_POOL_ID": "mock-pool",
+                "NP_COGNITO_APP_CLIENT_ID": "mock-client",
+                "NP_COGNITO_LOGIN_DOMAIN": "https://mock.example",
+            }
+            result = subprocess.run(["bash", str(BOOTSTRAP)], env=env,
+                                    capture_output=True, text=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("requires the np CloudFront distribution to be disabled", result.stderr)
+
     def run_workflow(self, *, enabled: str = "True", me_status: str = "401") -> tuple[subprocess.CompletedProcess[str], str]:
         gate, publish = release_steps()
         with tempfile.TemporaryDirectory() as directory:

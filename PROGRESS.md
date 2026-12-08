@@ -95,16 +95,31 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   exported one amd64 image manifest (no OCI index).
 - The current cost, security, deployment, and rollback proposal is in
   `docs/W2-lambda-deployment-review.md`. The existing EKS backend remains live.
-- PR #11 review audit: the CloudFormation resource graph has no cycle; the
-  Cognito pool depends on a wildcard-scoped invoke permission, then the app
-  client depends on the pool and CloudFront distribution. GitHub's immutable
-  OIDC subject format matches the configured numeric IDs. Added a release
+- PR #11 review audit: the original CloudFormation resource graph had no
+  cycle, but its Cognito invoke permission matched every pool in the account.
+  Revised the graph so the pool is created with no signup trigger while
+  registration is disabled, the permission references that pool's exact ARN,
+  and enabling signup attaches the trigger in a stack update. GitHub's
+  immutable OIDC subject format matches the configured numeric IDs and the
+  existing successful np ECR publisher role's live trust policy. Added a release
   gate that checks `/api/health` (200) and unauthenticated `/api/me` (401)
   through an enabled CloudFront distribution before frontend asset upload.
   Regression results after that edit: 48 backend tests passed (one Mangum
   deprecation warning), 4 Lambda-tool tests passed, 7 EKS-tool tests passed,
   and `cd frontend && npm run build` passed. Live CloudFront routing, callback,
   and account-isolation checks remain pending stack creation.
+- A later PR review again flagged the Cognito permission and OIDC subject.
+  The permission scope was tightened as above. The OIDC subject was retained:
+  GitHub's 2026 immutable-subject documentation and the live ECR role both
+  use `owner@id/repo@id`; replacing it with the legacy name-only subject would
+  break this repository's release authentication. The one-time frontend
+  bootstrap now refuses to upload if CloudFront is enabled and prints a
+  deterministic SHA-256 digest for the built bundle. After this revision,
+  `bash scripts/test_coverage.sh` passed (49 backend, 7 EKS, 4 Lambda, 5 web;
+  71% combined Python coverage), `cd frontend && npm run build` passed,
+  `bash -n infrastructure/aws/np/web/bootstrap_frontend.sh` and
+  `git diff --check` passed, and AWS CloudFormation `ValidateTemplate` accepted
+  the revised nine-parameter template. Live stack creation remains unverified.
 - Remaining: final selective diff/security review, PR preparation, a check of
   the current AWS bill and resources, explicit authorization for paid resources,
   release and public exposure, real Cognito/browser checks, disposable-account

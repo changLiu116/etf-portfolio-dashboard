@@ -303,7 +303,6 @@ Resources:
       SourceArn: !GetAtt CleanupSchedule.Arn
   UserPool:
     Type: AWS::Cognito::UserPool
-    DependsOn: CognitoInvokeAlertPermission
     Properties:
       UserPoolName: etf-portfolio-dashboard-np
       UsernameAttributes: [email]
@@ -312,8 +311,10 @@ Resources:
         AllowAdminCreateUserOnly: !If [EnableSignups, false, true]
       EmailConfiguration:
         EmailSendingAccount: COGNITO_DEFAULT
-      LambdaConfig:
-        PostConfirmation: !GetAtt SignupAlertFunction.Arn
+      LambdaConfig: !If
+        - EnableSignups
+        - PostConfirmation: !GetAtt SignupAlertFunction.Arn
+        - !Ref AWS::NoValue
   UserPoolDomain:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
@@ -403,7 +404,7 @@ Resources:
       FunctionName: !Ref SignupAlertFunction
       Principal: cognito-idp.amazonaws.com
       SourceAccount: !Ref AWS::AccountId
-      SourceArn: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*'
+      SourceArn: !GetAtt UserPool.Arn
   FrontendPublishRole:
     Type: AWS::IAM::Role
     Properties:

@@ -83,6 +83,26 @@ active. No resources or data were changed. Live Lambda, Cognito, HTTP API,
 CloudFront, email, and cleanup tests remain impossible until their reviewed
 resources are created.
 
+## PR review follow-up
+
+The Cognito signup-alert permission now uses the exact `UserPool.Arn`. Initial
+stack creation leaves the post-confirmation trigger unattached while public
+registration is disabled; enabling `SignupEnabled` later attaches it after the
+pool-scoped invoke permission exists. This removes the wildcard pool scope
+without introducing a CloudFormation dependency cycle. A local structural
+regression test and AWS `ValidateTemplate` passed, but stack creation remains
+unverified.
+
+The release-role OIDC subject remains `repo:changLiu116@52021120/etf-portfolio-dashboard@1392093145:ref:refs/tags/np.v*`.
+GitHub's immutable-subject format for new repositories includes these numeric
+IDs. The existing np ECR publishing role uses this exact condition and has
+already authenticated release publishing; changing to the older name-only
+format would reject this repository's tokens. The new Lambda and frontend
+roles still require a live release assumption check after stack creation.
+
+The one-time frontend bootstrap verifies that CloudFront is disabled before
+upload and prints a SHA-256 digest over the built files and paths.
+
 ## Deployment and rollback gates
 
 1. Finish local review and tests; prepare the PR. Confirm IAM resource scope,

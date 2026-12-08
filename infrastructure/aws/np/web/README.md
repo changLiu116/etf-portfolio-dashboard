@@ -33,8 +33,10 @@ user cleanup, and the same image repository. The stack creator also needs
 repository. The read-only inventory found no ECR repository policy; same-account
 image access is therefore granted through these scoped identity policies.
 
-Cognito emails a verification code to new users. After confirmation, a Lambda
-trigger sends an SNS signup alert when the email differs from the owner email.
+Cognito emails a verification code to new self-registered users when signup is
+enabled. The signup alert trigger is attached only when signup is enabled, and
+its invoke permission is scoped to this user pool. After confirmation, it sends
+an SNS alert when the email differs from the owner email.
 The owner must confirm the SNS subscription. Browser sign-in uses authorization
 code plus PKCE. The backend checks a signed Cognito **access token** and its
 issuer, expiry, client ID, token use, and subject. `APP_ENV=local` bypasses
@@ -59,9 +61,12 @@ Cognito only for local development; the np template fixes `APP_ENV=np`.
    `OwnerSub=pending-owner` until the confirmed owner subject is known. Check
    direct HTTP API `/health` (200) and `/me` without a token (401).
 5. Upload the first frontend build while the distribution is disabled. Set
-   `NP_FRONTEND_BUCKET`, `NP_COGNITO_USER_POOL_ID`,
+   `NP_FRONTEND_BUCKET`, `NP_CLOUDFRONT_DISTRIBUTION_ID`,
+   `NP_COGNITO_USER_POOL_ID`,
    `NP_COGNITO_APP_CLIENT_ID`, and `NP_COGNITO_LOGIN_DOMAIN` from stack outputs,
-   then run `bash infrastructure/aws/np/web/bootstrap_frontend.sh`. This is a
+   then run `bash infrastructure/aws/np/web/bootstrap_frontend.sh`. The script
+   refuses to upload if CloudFront is already enabled and prints a SHA-256
+   digest of the uploaded frontend bundle. This is a
    one-time static-file bootstrap for the `np.v0.0.3` image; future releases
    publish frontend assets through GitHub Actions.
 6. Set GitHub variables from stack outputs: `NP_LAMBDA_API_FUNCTION`,
