@@ -29,14 +29,27 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           python -c 'import re,sys; sys.exit(0 if re.fullmatch(r"np\.v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][A-Za-z0-9.-]+)?", sys.argv[1]) else "Expected a tag like np.v0.0.2")' "$RELEASE_TAG"
-      - name: Run backend tests
+      - name: Run Python tests with coverage
         run: |
           python -m pip install -e './backend[dev]'
-          python -m pytest -q backend/tests
-      - name: Test np deployment tooling
+          bash scripts/test_coverage.sh
+      - name: Show coverage in run summary
+        if: always()
         run: |
-          python -m unittest discover -s infrastructure/aws/np/eks -p 'test_*.py'
-          python -m unittest discover -s infrastructure/aws/np/lambda_api -p 'test_*.py'
+          if [ -f test-reports/coverage-summary.txt ]; then
+            echo '### Python coverage' >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            cat test-reports/coverage-summary.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain Python coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: np-python-coverage
+          path: test-reports/
+          if-no-files-found: warn
+          retention-days: 30
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -136,6 +149,17 @@ jobs:
         with:
           aws-region: us-east-2
           role-to-assume: arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-frontend-publisher
+      - name: Verify API through CloudFront before publishing
+        env:
+          DISTRIBUTION_ID: ${{ vars.NP_CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          enabled=$(aws cloudfront get-distribution --id "$DISTRIBUTION_ID" --query 'Distribution.DistributionConfig.Enabled' --output text)
+          test "$enabled" = True
+          domain=$(aws cloudfront get-distribution --id "$DISTRIBUTION_ID" --query 'Distribution.DomainName' --output text)
+          test -n "$domain"
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "https://$domain/api/health" >/dev/null
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://$domain/api/me")
+          test "$status" = 401
       - name: Publish assets and entry page
         env:
           BUCKET: ${{ vars.NP_FRONTEND_BUCKET }}

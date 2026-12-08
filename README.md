@@ -64,6 +64,10 @@ python -m pip install -e ".[dev]"
 The virtual environment is local to `backend/` and is intentionally excluded
 from Git. Run `deactivate` when you want to leave it.
 
+Python test and coverage reports can be generated with
+`bash scripts/test_coverage.sh` from the repository root. See
+[docs/testing.md](docs/testing.md) for the report files and scope.
+
 If `.venv` has already been created in this workspace, activate it directly:
 
 ```bash

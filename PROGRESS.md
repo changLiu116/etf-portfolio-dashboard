@@ -1,6 +1,6 @@
 # Development progress
 
-Updated: 2026-12-07 (Asia/Shanghai). This file records the current working
+Updated: 2026-12-08 (Asia/Shanghai). This file records the current working
 state. Historical stage detail remains in `documents/ROADMAP.md` and
 `documents/CHANGELOG.md`.
 
@@ -95,11 +95,80 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   exported one amd64 image manifest (no OCI index).
 - The current cost, security, deployment, and rollback proposal is in
   `docs/W2-lambda-deployment-review.md`. The existing EKS backend remains live.
+- PR #11 review audit: the CloudFormation resource graph has no cycle; the
+  Cognito pool depends on a wildcard-scoped invoke permission, then the app
+  client depends on the pool and CloudFront distribution. GitHub's immutable
+  OIDC subject format matches the configured numeric IDs. Added a release
+  gate that checks `/api/health` (200) and unauthenticated `/api/me` (401)
+  through an enabled CloudFront distribution before frontend asset upload.
+  Regression results after that edit: 48 backend tests passed (one Mangum
+  deprecation warning), 4 Lambda-tool tests passed, 7 EKS-tool tests passed,
+  and `cd frontend && npm run build` passed. Live CloudFront routing, callback,
+  and account-isolation checks remain pending stack creation.
 - Remaining: final selective diff/security review, PR preparation, a check of
   the current AWS bill and resources, explicit authorization for paid resources,
   release and public exposure, real Cognito/browser checks, disposable-account
   cleanup test, cost observation, and W2 delivery report. W2 is pending live
   acceptance.
+
+## W2 test reporting and local AWS-boundary verification
+
+- Added a root coverage configuration, a combined Python test runner, ignored
+  local HTML/XML/JUnit reports, a workflow-run coverage summary, and a 30-day
+  GitHub Actions artifact on the
+  existing `np.v*` release workflow. The workflow still does not run on pushes
+  or PRs. Frontend coverage remains unavailable because there are no automated
+  frontend tests; `npm run build` remains its current check.
+- `bash scripts/test_coverage.sh` passed locally: 49 backend tests, 7 EKS-tool
+  tests, 4 Lambda-tool tests, and 3 web release-gate tests. The web tests run
+  the workflow's actual shell steps with mocked AWS CLI and HTTP responses;
+  disabled CloudFront and unexpected `/api/me` access both block S3 upload.
+  Combined Python statement/branch coverage was
+  71% on this working tree. The tree includes uncommitted EKS preparation, so
+  the release-commit report will have a different denominator. The reports are
+  in ignored `test-reports/`; see `docs/testing.md`.
+- A new local integration test sends API Gateway v2 events through the real
+  Mangum/FastAPI Lambda adapter while mocking the Secrets Manager response and
+  Cognito JWKS fetch. It verifies stable key injection, owner and visitor roles,
+  and unauthenticated rejection. Existing tests cover mocked DynamoDB account
+  isolation, cleanup, ECR image resolution, and Lambda rollback.
+- A fresh `linux/amd64` Lambda image built locally. Its runtime emulator with
+  `APP_ENV=np` returned `/health` 200 and unauthenticated/malformed-token
+  `/me` 401; the temporary container was stopped. This does not verify real
+  Cognito issuance or CloudFront routing.
+- Read-only `aws sts get-caller-identity` reported an expired session. No AWS
+  resources were changed. Local `APP_ENV=local` was confirmed afterward;
+  `backend/run-local.sh` still exports it and no local configuration file was
+  changed. `cd frontend && npm run build`, workflow YAML parsing, report XML
+  parsing, `bash -n scripts/test_coverage.sh`, and `git diff --check` passed.
+  Live AWS checks remain pending reauthentication and approved setup.
+
+- Later on 2026-12-08, AWS CLI sign-in succeeded and read-only np checks ran.
+  The `etf-dashboard-np-web` stack, API and cleanup Lambda functions, and np
+  Cognito user pool do not exist. CloudFormation accepted the nine-parameter
+  Lambda website template. The np DynamoDB table, secret, ECR repository, and
+  EKS cluster exist; the secret has a nonempty `twelve_data_api_key` field,
+  with its value kept out of output. ECR contains only earlier backend tags.
+  Therefore real Lambda/Cognito/CloudFront end-to-end tests remain pending
+  separately approved resource creation. No AWS resources or data were changed.
+- Corrected the W2 runbook order: the second frontend release now requires an
+  enabled CloudFront distribution because the release gate tests `/api/*`
+  through CloudFront before uploading assets. Keep registration disabled until
+  a separate approval and browser acceptance check.
+- On 2026-12-08, clarified first-release bootstrap: added a one-time private
+  S3 upload script so `np.v0.0.3` can supply the Lambda image and initial
+  Cognito-configured frontend after the stack exists. The sign-in gate no
+  longer advertises signup when self-registration is disabled. The Cognito
+  domain explicitly uses hosted UI version 1. `bash scripts/test_coverage.sh`
+  passed (49 backend, 7 EKS, 4 Lambda, 3 web; 71% combined Python coverage),
+  `cd frontend && npm run build`, bootstrap script syntax, `git diff --check`,
+  and AWS CloudFormation `ValidateTemplate` passed. AWS identity was confirmed
+  for account `675474619679`; no resources were created in this check.
+- The user authorized preparing, pushing, releasing `np.v0.0.3`, and np
+  testing. A choice between temporary admin-created test users and public
+  email self-registration is pending; self-registration remains disabled
+  until that choice is resolved. The PR must merge to `main` before a release
+  can pass its ancestry gate. Live sign-in remains unverified.
 
 ## Decisions and constraints carried forward
 

@@ -10,6 +10,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app import lambda_handler
+from app.core.auth import _jwks_client
 from app.core.config import get_settings
 
 
@@ -97,3 +98,48 @@ def test_handler_sets_stable_environment_name_before_invocation() -> None:
             os_env.pop("TWELVE_DATA_API_KEY", None)
             if old is not None:
                 os_env["TWELVE_DATA_API_KEY"] = old
+
+
+def test_np_lambda_uses_mocked_secrets_manager_and_cognito_jwks() -> None:
+    """Exercise the actual Lambda adapter and JWT verifier across AWS boundaries."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
+    jwk["kid"] = "np-test-key"
+    issuer = "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_test"
+    secret = Mock()
+    secret.get_secret_value.return_value = {"SecretString": json.dumps({"twelve_data_api_key": "mocked-key"})}
+    np_environment = {
+        "APP_ENV": "np", "AWS_REGION": "us-east-2",
+        "DYNAMODB_TABLE_NAME": "mock-np-table",
+        "COGNITO_USER_POOL_ID": "us-east-2_test",
+        "COGNITO_APP_CLIENT_ID": "np-client",
+        "COGNITO_ALLOWED_SUB": "owner-sub",
+        "TWELVE_DATA_SECRET_ID": "mock-secret-id",
+    }
+
+    def token(sub: str) -> str:
+        return jwt.encode({
+            "iss": issuer, "sub": sub, "client_id": "np-client", "token_use": "access",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        }, key, algorithm="RS256", headers={"kid": "np-test-key"})
+
+    with patch.dict(os.environ, np_environment, clear=True), \
+         patch("app.lambda_handler.boto3.client", return_value=secret) as secrets_client, \
+         patch("jwt.jwks_client.PyJWKClient.fetch_data", return_value={"keys": [jwk]}) as fetch_jwks:
+        get_settings.cache_clear()
+        _jwks_client.cache_clear()
+        lambda_handler._load_twelve_data_key.cache_clear()
+        try:
+            assert lambda_handler.handler(http_event("/me"), None)["statusCode"] == 401
+            owner = lambda_handler.handler(http_event("/me", f"Bearer {token('owner-sub')}"), None)
+            visitor = lambda_handler.handler(http_event("/me", f"Bearer {token('visitor-sub')}"), None)
+            assert json.loads(owner["body"]) == {"role": "owner"}
+            assert json.loads(visitor["body"]) == {"role": "visitor"}
+            assert os.environ["TWELVE_DATA_API_KEY"] == "mocked-key"
+            secrets_client.assert_called_once_with("secretsmanager", region_name="us-east-2")
+            secret.get_secret_value.assert_called_once_with(SecretId="mock-secret-id")
+            fetch_jwks.assert_called_once()
+        finally:
+            get_settings.cache_clear()
+            _jwks_client.cache_clear()
+            lambda_handler._load_twelve_data_key.cache_clear()

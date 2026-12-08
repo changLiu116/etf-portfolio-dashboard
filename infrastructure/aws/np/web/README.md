@@ -51,27 +51,41 @@ Cognito only for local development; the np template fixes `APP_ENV=np`.
 3. Resolve the ECR tag to its immutable digest. Create the
    `etf-dashboard-np-web` stack from `site-lambda.yaml` in `us-east-2` with
    that digest URI, the existing np secret ARN, a unique Cognito domain prefix,
-and the approved notification email. Use `CAPABILITY_NAMED_IAM`,
+   and the approved notification email. Use `CAPABILITY_NAMED_IAM`,
    `SiteEnabled=false`, `SignupEnabled=false`, and `CleanupEnabled=false`.
    Never pass the API key value.
 4. Confirm the SNS subscription. Update the stack with
    `RuntimeClientId=<CognitoAppClientId output>`; leave
    `OwnerSub=pending-owner` until the confirmed owner subject is known. Check
    direct HTTP API `/health` (200) and `/me` without a token (401).
-5. Set GitHub variables from stack outputs: `NP_LAMBDA_API_FUNCTION`,
+5. Upload the first frontend build while the distribution is disabled. Set
+   `NP_FRONTEND_BUCKET`, `NP_COGNITO_USER_POOL_ID`,
+   `NP_COGNITO_APP_CLIENT_ID`, and `NP_COGNITO_LOGIN_DOMAIN` from stack outputs,
+   then run `bash infrastructure/aws/np/web/bootstrap_frontend.sh`. This is a
+   one-time static-file bootstrap for the `np.v0.0.3` image; future releases
+   publish frontend assets through GitHub Actions.
+6. Set GitHub variables from stack outputs: `NP_LAMBDA_API_FUNCTION`,
    `NP_LAMBDA_CLEANUP_FUNCTION`, `NP_HTTP_API_ENDPOINT`, `NP_FRONTEND_BUCKET`,
    `NP_CLOUDFRONT_DISTRIBUTION_ID`, `NP_COGNITO_USER_POOL_ID`,
    `NP_COGNITO_APP_CLIENT_ID`, and `NP_COGNITO_LOGIN_DOMAIN`.
-6. Publish a second reviewed `np.v*` release. Inspect the tests, digest,
-   Lambda rollout, and frontend upload. A push or bare tag does not trigger
-   this workflow; the release name and tag must both start with `np.v`.
-7. After authorization for public exposure and registration, set
-   `SiteEnabled=true` and `SignupEnabled=true`. Verify
-   email confirmation, browser sign-in, `/api/*`, owner and visitor isolation,
+7. After authorization for public exposure, set `SiteEnabled=true`
+   while keeping `SignupEnabled=false`. Wait for CloudFront deployment and
+   verify `/api/health` and unauthenticated `/api/me` through its domain. The
+   static home page and Cognito redirect. The initial release cannot rerun
+   frontend publication because its jobs were skipped before the stack existed.
+   A subsequent release exercises automated Lambda and frontend deployment.
+   A push or bare tag does not trigger this workflow; release name and tag
+   must both start with `np.v`.
+8. To test sign-in while `SignupEnabled=false`, create a temporary user with
+   Cognito `AdminCreateUser`, then complete the required password-change flow
+   on the hosted sign-in page. This does not test email self-registration or
+   confirmation. After separate authorization for registration, set
+   `SignupEnabled=true` and test that flow too.
+   Verify email confirmation, browser sign-in, `/api/*`, owner and visitor isolation,
    portfolio CRUD, visitor limits, and missing/invalid token responses. Set
    `OwnerSub` to the confirmed owner's Cognito subject, then confirm their
    legacy portfolio. Until then that account is treated as a visitor.
-8. Invoke cleanup once against disposable expired test accounts. Inspect logs
+9. Invoke cleanup once against disposable expired test accounts. Inspect logs
    and tombstones before enabling `CleanupEnabled`. Verify the daily schedule
    and costs. Retire EKS only after the Lambda cutover and rollback are
    accepted separately.
@@ -85,8 +99,14 @@ Backend tests sign local JWT fixtures and send API Gateway v2 events through
 Mangum for owner, visitor, and rejected-token cases. This tests our adapter
 and token checks; it does not prove real Cognito token issuance. The release
 workflow also starts the Lambda image's local runtime emulator and checks
-`/health` plus unauthenticated `/me`. Live Cognito and CloudFront checks wait
-until the reviewed np stack exists.
+`/health` plus unauthenticated `/me`. Once the np distribution is enabled, the
+frontend publishing job also requires `/api/health` to return 200 and
+unauthenticated `/api/me` to return 401 through CloudFront before uploading
+assets. This verifies API routing, but real Cognito login and callbacks still
+require a browser check after the reviewed np stack exists. The Twelve Data
+secret is cached for each warm Lambda execution environment; after rotating
+the secret, recycle the API function's execution environments to apply it
+promptly.
 
 ## Sources
 

@@ -1,6 +1,6 @@
 # W2 Lambda deployment review
 
-Date: 2026-12-07. Status: local implementation under review. No Lambda API,
+Date: 2026-12-08. Status: local implementation under review. No Lambda API,
 HTTP API, Cognito pool, S3 site, or CloudFront distribution has been created.
 The existing np EKS backend remains running. This report is preparation, not
 authorization to create resources, publish a release, or expose the site.
@@ -62,11 +62,26 @@ Sources: [Lambda pricing](https://aws.amazon.com/lambda/pricing/),
   wrong-token-use, invalid-signature, and malformed-token cases. These do not
   validate real Cognito issuance or the browser callback.
 - `site-lambda.yaml` passed read-only CloudFormation `ValidateTemplate` with
-  eight parameters. This does not prove the stack can be created, its IAM
+  nine parameters. This does not prove the stack can be created, its IAM
   policies work, or CloudFront routes are correct.
-- Backend tests: 48 passed; Lambda deployment-tool tests: 4 passed; EKS tool
-  regressions: 7 passed; frontend production build passed. Refresh all results
+- Backend tests: 49 passed; Lambda deployment-tool tests: 4 passed; EKS tool
+  regressions: 7 passed; web release-gate tests: 3 passed; frontend production
+  build passed. Combined Python statement/branch coverage on this worktree is
+  71%; see `docs/testing.md`. Refresh all results
   at the end of the cycle after any further changes.
+
+## Live read-only verification on 2026-12-08
+
+AWS CLI sign-in succeeded for account `675474619679` in `us-east-2`. The
+`etf-dashboard-np-web` CloudFormation stack, API Lambda, cleanup Lambda, and
+`etf-portfolio-dashboard-np` Cognito pool do not exist. `ValidateTemplate`
+accepted the prepared template. The existing np DynamoDB table is active with
+on-demand billing; the API-key secret exists and contains a nonempty
+`twelve_data_api_key` field (the value was not printed); the ECR repository is
+immutable and has only earlier backend image tags; and the EKS cluster is
+active. No resources or data were changed. Live Lambda, Cognito, HTTP API,
+CloudFront, email, and cleanup tests remain impossible until their reviewed
+resources are created.
 
 ## Deployment and rollback gates
 
@@ -77,17 +92,20 @@ Sources: [Lambda pricing](https://aws.amazon.com/lambda/pricing/),
 3. Publish a first `np.v*` release to create the immutable Lambda image in
    existing ECR. Deploy `site-lambda.yaml` with the image digest, existing
    secret ARN, and disabled site/signups/cleanup. Wire stack outputs to GitHub vars.
-4. Publish a second `np.v*` release to exercise automated Lambda and frontend
-   deployment. Confirm direct `/health` 200 and unauthenticated `/me` 401;
-   inspect Lambda logs and ECR digest. The workflow restores prior image URIs
-   if the API smoke check fails. A failed CloudFormation creation must be
-   diagnosed before any site exposure.
-5. With separate public-exposure approval, enable CloudFront, verify real
-   email sign-up, Cognito login, owner/visitor isolation, portfolio CRUD,
+4. Upload the first Cognito-configured React build to the private S3 bucket
+   using `bootstrap_frontend.sh` while CloudFront is disabled. This one-time
+   bootstrap lets the first `np.v0.0.3` release supply the Lambda image and
+   the initial site without requiring a second release.
+5. Enable CloudFront and verify the site, `/api/health` 200, and unauthenticated
+   `/api/me` 401. With sign-up disabled, an admin-created temporary Cognito
+   user can test hosted sign-in and the required password change. A later
+   `np.v*` release exercises automated Lambda and frontend deployment.
+6. With separate registration approval, enable sign-up; verify real email
+   confirmation, Cognito login, owner/visitor isolation, portfolio CRUD,
    provider access, quotas, responsive UI, and alert delivery. Configure the
    confirmed owner subject. Test cleanup with disposable accounts before
    enabling its schedule. Record screenshots without tokens or holdings.
-6. Retire EKS only after Lambda operation and rollback have passed acceptance.
+7. Retire EKS only after Lambda operation and rollback have passed acceptance.
 
 If the live API fails after exposure, disable CloudFront and restore the
 previous Lambda image digest. Do not migrate or delete portfolio data during
