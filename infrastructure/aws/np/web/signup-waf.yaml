@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Optional rate protection for the np Cognito user pool (AWS WAF billed separately)
+Parameters:
+  UserPoolArn:
+    Type: String
+    Description: ARN of the np Cognito user pool
+Resources:
+  CognitoRateAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: foliolo-np-cognito-rate
+      Scope: REGIONAL
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: folioloNpCognito
+        SampledRequestsEnabled: true
+      Rules:
+        - Name: per-ip-rate
+          Priority: 0
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: IP
+              EvaluationWindowSec: 300
+              Limit: 50
+          Action:
+            Block: {}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: folioloNpCognitoPerIp
+            SampledRequestsEnabled: true
+  CognitoRateAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Properties:
+      ResourceArn: !Ref UserPoolArn
+      WebACLArn: !GetAtt CognitoRateAcl.Arn
+Outputs:
+  WebACLArn:
+    Value: !GetAtt CognitoRateAcl.Arn

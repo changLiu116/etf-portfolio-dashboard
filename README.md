@@ -9,9 +9,10 @@ Project plans, requirements, decisions, and progress are in the
 
 ## Stage 7: local frontend
 
-The prepared np website, Cognito sign-in, visitor demo, and release publishing
-workflow are documented in `infrastructure/aws/np/web/README.md`. Those AWS
-resources are not deployed yet; the CloudFront template starts disabled.
+The prepared Lambda-backed np website, Cognito sign-in, visitor demo, and
+release workflow are documented in `infrastructure/aws/np/web/README.md`.
+Those AWS resources are not deployed yet; the CloudFront template starts
+disabled. The current np backend still runs in EKS.
 
 From the repository root, install the frontend dependencies and start Vite:
 
@@ -62,6 +63,10 @@ python -m pip install -e ".[dev]"
 
 The virtual environment is local to `backend/` and is intentionally excluded
 from Git. Run `deactivate` when you want to leave it.
+
+Python test and coverage reports can be generated with
+`bash scripts/test_coverage.sh` from the repository root. See
+[docs/testing.md](docs/testing.md) for the report files and scope.
 
 If `.venv` has already been created in this workspace, activate it directly:
 
@@ -275,23 +280,24 @@ The GitHub Actions workflow in `.github/workflows/backend-np-ecr.yml` runs
 only when a GitHub Release is published. For a future release, choose a
 commit already on `main`, give both the release name and tag an `np.v` prefix
 and use a versioned tag such as `np.v0.0.2`,
-then click **Publish release**. The release job
-runs the tests, builds and smoke-tests a `linux/amd64` image, uses GitHub OIDC
-to assume an AWS role, and pushes the verified image tagged with the release
-tag. After publishing, a separate scoped OIDC role updates the existing np
-backend Deployment to that image digest and waits for readiness. A failed
-rollout restores the previous image. For releases whose name or tag does not
-begin `np.v`, GitHub may show a workflow run with skipped jobs; no tests,
+then click **Publish release**. On `main` today, the workflow publishes a
+tested backend image and updates the EKS Deployment. The W2 branch prepares
+a replacement workflow that builds a Lambda image tagged `${release}-lambda`,
+checks the API through the local Lambda runtime, and updates the API and
+cleanup Lambda functions by immutable digest once the np stack exists. It
+restores their prior image URIs if the API check fails. The website upload
+then follows the verified API deployment. For releases whose name or tag does
+not begin `np.v`, GitHub may show a workflow run with skipped jobs; no tests,
 build, ECR publication, or deployment run.
 
 The AWS OIDC trust and ECR permission policies are versioned under
 `infrastructure/aws/np/ci/`. The trust policy permits only this repository's
 `np.v*` tags. The publishing role can push only to the `np` ECR repository;
-the deployment role can update only the existing backend Deployment in the np
-namespace and cannot read its Kubernetes Secret. The AWS OIDC provider and
-roles have been created. The `np.v0.0.1` release was verified in ECR, while
-the automatic deployment path awaits its first new release. No long-lived AWS
-access key is stored in GitHub.
+the current deployment role can update only the existing backend Deployment in
+the np namespace and cannot read its Kubernetes Secret. The W2 stack would
+create separate scoped Lambda and frontend publisher roles. The AWS OIDC
+provider and existing roles have been created. The `np.v0.0.1` release was
+verified in ECR. No long-lived AWS access key is stored in GitHub.
 
 ### Stage 6 `np` runtime
 

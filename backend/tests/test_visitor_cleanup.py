@@ -6,8 +6,30 @@ from unittest.mock import Mock, patch
 from botocore.exceptions import ClientError
 
 from app.core.auth import Principal
-from app.jobs.cleanup_visitors import cleanup, cleanup_unconfirmed
+from app.jobs.cleanup_visitors import cleanup, cleanup_unconfirmed, handler
 from app.repositories.portfolios import AccountExpiredError, PortfolioLimitError, PortfolioRepository
+
+
+def test_scheduled_lambda_handler_uses_np_resources() -> None:
+    table = Mock()
+    resource = Mock()
+    resource.Table.return_value = table
+    cognito = Mock()
+    settings = {
+        "AWS_REGION": "us-east-2", "DYNAMODB_TABLE_NAME": "np-table",
+        "COGNITO_USER_POOL_ID": "np-pool", "COGNITO_ALLOWED_SUB": "owner-sub",
+    }
+    with patch.dict("os.environ", settings), \
+         patch("app.jobs.cleanup_visitors.boto3.resource", return_value=resource) as dynamodb_resource, \
+         patch("app.jobs.cleanup_visitors.boto3.client", return_value=cognito) as cognito_client, \
+         patch("app.jobs.cleanup_visitors.cleanup", return_value=2) as remove_expired, \
+         patch("app.jobs.cleanup_visitors.cleanup_unconfirmed", return_value=1) as remove_unconfirmed:
+        assert handler({}, None) == {"expired_visitors": 2, "unconfirmed_signups": 1}
+    dynamodb_resource.assert_called_once_with("dynamodb", region_name="us-east-2")
+    resource.Table.assert_called_once_with("np-table")
+    cognito_client.assert_called_once_with("cognito-idp", region_name="us-east-2")
+    remove_expired.assert_called_once_with(table, cognito, "np-pool", owner_sub="owner-sub")
+    remove_unconfirmed.assert_called_once_with(cognito, "np-pool")
 
 
 def test_visitor_activity_extends_expiry_by_seven_days() -> None:

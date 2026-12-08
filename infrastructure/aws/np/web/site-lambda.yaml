@@ -1,0 +1,483 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: np frontend, Lambda HTTP API, Cognito sign-in, and signup alerts
+Parameters:
+  LambdaImageUri:
+    Type: String
+    Description: Immutable ECR image URI for the Lambda bootstrap
+  TwelveDataSecretArn:
+    Type: String
+    Description: ARN of the existing np API-key secret
+  RuntimeClientId:
+    Type: String
+    Default: pending-client
+    Description: Set to CognitoAppClientId output in a stack update before enabling the site
+  OwnerSub:
+    Type: String
+    Default: pending-owner
+    Description: Verified Cognito owner subject, set before enabling the site
+  CognitoDomainPrefix:
+    Type: String
+    Default: foliolo-np-675474619679
+    Description: Region-unique Cognito managed login prefix
+  OwnerNotificationEmail:
+    Type: String
+    Description: Address to notify after a different email confirms sign-up
+  SiteEnabled:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Keep false until authenticated backend and website have passed release checks
+  SignupEnabled:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Keep false until public email registration is approved
+  CleanupEnabled:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Enable the daily cleanup only after a one-off job succeeds
+Conditions:
+  EnableSite: !Equals [!Ref SiteEnabled, 'true']
+  EnableSignups: !Equals [!Ref SignupEnabled, 'true']
+  EnableCleanup: !Equals [!Ref CleanupEnabled, 'true']
+Resources:
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'etf-portfolio-dashboard-np-web-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+  SiteOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: etf-portfolio-dashboard-np-web
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  SpaRewrite:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: etf-portfolio-dashboard-np-spa
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Route browser paths to the React entry point
+        Runtime: cloudfront-js-1.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (request.uri === '/' || request.uri.indexOf('.') === -1) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+  ApiRewrite:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: etf-portfolio-dashboard-np-api-path
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Strip the public API prefix before forwarding to FastAPI
+        Runtime: cloudfront-js-1.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          request.uri = request.uri.substring(4) || '/';
+          return request;
+        }
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: !If [EnableSite, true, false]
+        Comment: Foliolo np website and authenticated API
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: static
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !GetAtt SiteOac.Id
+          - Id: api
+            DomainName: !Sub '${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              HTTPPort: 80
+              HTTPSPort: 443
+        DefaultCacheBehavior:
+          TargetOriginId: static
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRewrite.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt ApiRewrite.FunctionMetadata.FunctionARN
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${SiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+  ApiExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: np-table-and-twelve-data-secret
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:TransactWriteItems]
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/etf-portfolio-dashboard-np'
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref TwelveDataSecretArn
+              - Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub 'arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/etf-portfolio-dashboard/np/backend'
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: etf-portfolio-dashboard-np-api
+      PackageType: Image
+      Code:
+        ImageUri: !Ref LambdaImageUri
+      Role: !GetAtt ApiExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 512
+      Environment:
+        Variables:
+          APP_ENV: np
+          DYNAMODB_TABLE_NAME: etf-portfolio-dashboard-np
+          PORTFOLIO_ID: default
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_APP_CLIENT_ID: !Ref RuntimeClientId
+          COGNITO_ALLOWED_SUB: !Ref OwnerSub
+          TWELVE_DATA_SECRET_ID: !Ref TwelveDataSecretArn
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/etf-portfolio-dashboard-np-api
+      RetentionInDays: 14
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: etf-portfolio-dashboard-np-api
+      ProtocolType: HTTP
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: '$default'
+      Target: !Sub 'integrations/${ApiIntegration}'
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*'
+  CleanupExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: np-visitor-cleanup
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:Scan, dynamodb:Query, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:BatchWriteItem]
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/etf-portfolio-dashboard-np'
+              - Effect: Allow
+                Action: [cognito-idp:AdminDeleteUser, cognito-idp:ListUsers]
+                Resource: !GetAtt UserPool.Arn
+              - Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub 'arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/etf-portfolio-dashboard/np/backend'
+  CleanupFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: etf-portfolio-dashboard-np-visitor-cleanup
+      PackageType: Image
+      Code:
+        ImageUri: !Ref LambdaImageUri
+      ImageConfig:
+        Command: [app.jobs.cleanup_visitors.handler]
+      Role: !GetAtt CleanupExecutionRole.Arn
+      Timeout: 900
+      MemorySize: 256
+      Environment:
+        Variables:
+          DYNAMODB_TABLE_NAME: etf-portfolio-dashboard-np
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_ALLOWED_SUB: !Ref OwnerSub
+  CleanupLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/etf-portfolio-dashboard-np-visitor-cleanup
+      RetentionInDays: 14
+  CleanupSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: 'cron(17 3 * * ? *)'
+      State: !If [EnableCleanup, ENABLED, DISABLED]
+      Targets:
+        - Id: visitor-cleanup
+          Arn: !GetAtt CleanupFunction.Arn
+  CleanupInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref CleanupFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CleanupSchedule.Arn
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: etf-portfolio-dashboard-np
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: !If [EnableSignups, false, true]
+      EmailConfiguration:
+        EmailSendingAccount: COGNITO_DEFAULT
+      LambdaConfig: !If
+        - EnableSignups
+        - PostConfirmation: !GetAtt SignupAlertFunction.Arn
+        - !Ref AWS::NoValue
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      ManagedLoginVersion: 1
+      UserPoolId: !Ref UserPool
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: foliolo-np-browser
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs:
+        - !Sub 'https://${SiteDistribution.DomainName}/auth/callback/'
+      LogoutURLs:
+        - !Sub 'https://${SiteDistribution.DomainName}/home/'
+  SignupAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: etf-portfolio-dashboard-np-signups
+  OwnerAlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref SignupAlertTopic
+      Protocol: email
+      Endpoint: !Ref OwnerNotificationEmail
+  SignupAlertRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: publish-np-signup-alert
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref SignupAlertTopic
+  SignupAlertFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: etf-portfolio-dashboard-np-signup-alert
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 10
+      Role: !GetAtt SignupAlertRole.Arn
+      Environment:
+        Variables:
+          OWNER_EMAIL: !Ref OwnerNotificationEmail
+          TOPIC_ARN: !Ref SignupAlertTopic
+      Code:
+        ZipFile: |
+          import os
+          import boto3
+
+          def handler(event, context):
+              email = event.get('request', {}).get('userAttributes', {}).get('email', '')
+              if email.casefold() != os.environ['OWNER_EMAIL'].casefold():
+                  boto3.client('sns').publish(
+                      TopicArn=os.environ['TOPIC_ARN'],
+                      Subject='New Foliolo np signup',
+                      Message=f'A different email confirmed a Foliolo np account: {email}',
+                  )
+              return event
+  SignupAlertLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/etf-portfolio-dashboard-np-signup-alert
+      RetentionInDays: 14
+  CognitoInvokeAlertPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref SignupAlertFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !GetAtt UserPool.Arn
+  FrontendPublishRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: etf-portfolio-dashboard-np-frontend-publisher
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: 'repo:changLiu116@52021120/etf-portfolio-dashboard@1392093145:ref:refs/tags/np.v*'
+      Policies:
+        - PolicyName: publish-np-site
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub '${SiteBucket.Arn}/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt SiteBucket.Arn
+              - Effect: Allow
+                Action: [cloudfront:CreateInvalidation, cloudfront:GetDistribution]
+                Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+  LambdaDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: etf-portfolio-dashboard-np-lambda-deployer
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: 'repo:changLiu116@52021120/etf-portfolio-dashboard@1392093145:ref:refs/tags/np.v*'
+      Policies:
+        - PolicyName: deploy-np-lambda-image
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:UpdateFunctionCode]
+                Resource: [!GetAtt ApiFunction.Arn, !GetAtt CleanupFunction.Arn]
+              - Effect: Allow
+                Action: [ecr:DescribeImages, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub 'arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/etf-portfolio-dashboard/np/backend'
+Outputs:
+  BucketName:
+    Value: !Ref SiteBucket
+  DistributionId:
+    Value: !Ref SiteDistribution
+  SiteUrl:
+    Value: !Sub 'https://${SiteDistribution.DomainName}'
+  CognitoUserPoolId:
+    Value: !Ref UserPool
+  CognitoAppClientId:
+    Value: !Ref UserPoolClient
+  CognitoLoginDomain:
+    Value: !Sub 'https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
+  HttpApiEndpoint:
+    Value: !GetAtt HttpApi.ApiEndpoint
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  CleanupFunctionName:
+    Value: !Ref CleanupFunction

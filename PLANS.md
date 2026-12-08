@@ -73,8 +73,10 @@ in `documents/ROADMAP.md`.
   side effects, public exposure, and EKS retirement. Existing NLB/VPC-origin
   templates are superseded by the Lambda decision and must not be deployed.
 - **Implementation tasks:** Define Lambda packaging and API Gateway contract;
-  validate IAM and Cognito boundaries; prepare a costed change and rollback
-  plan; implement and test the API and cleanup adapters; configure np only
+  sync the merged portfolio CRUD work from `main`; verify Cognito access-token
+  handling through the local Lambda adapter, including valid and rejected
+  tokens; validate IAM and Cognito boundaries; prepare a costed change and
+  rollback plan; implement and test the API and cleanup adapters; configure np only
   after approval; publish a controlled `np.v*` release; verify owner/visitor
   isolation, quote calls, limits, cleanup, and billing.
 - **Acceptance criteria:** The approved np URL serves the frontend; sign-up
@@ -83,6 +85,8 @@ in `documents/ROADMAP.md`.
   the verified artifact; cleanup and cost controls are observable; rollback
   is tested or explicitly marked unverified before EKS retirement.
 - **Automated validation:** Backend pytest; Lambda/API integration tests;
+  local container checks for valid owner/visitor tokens and missing, expired,
+  wrong-client, and malformed tokens; portfolio CRUD regression tests;
   frontend build; template validation and least-privilege review; release
   workflow checks; scripted health/auth/API smoke checks against np.
 - **Manual verification:** Owner signs in, checks their portfolio, creates a
@@ -91,7 +95,8 @@ in `documents/ROADMAP.md`.
   resources after the test.
 - **Expected deliverables:** np URL, redacted configuration inventory,
   screenshots, actual workflow run and artifact digest, cost notes, rollback
-  steps, W2 delivery report.
+  steps, W2 delivery report with an end-of-cycle verification matrix and
+  explicit local-versus-live results.
 - **Approval checkpoint:** User accepts the live np experience before W3.
 
 ## Stage W3 — Daily historical prices and charts
