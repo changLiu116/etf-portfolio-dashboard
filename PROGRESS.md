@@ -1,10 +1,18 @@
 # Development progress
 
-Updated: 2026-12-07 (Asia/Shanghai). This file records the current working
+Updated: 2026-12-14 (Asia/Shanghai). This file records the current working
 state. Historical stage detail remains in `documents/ROADMAP.md` and
 `documents/CHANGELOG.md`.
 
 ## Current gate
+
+The owner accepted the local 01A.1 editorial UI and revised loader on
+2026-12-10. The UI and quote-freshness changes are isolated on
+`codex/editorial-ui-and-quotes` for review before W2 deployment. The local
+backend suite passed (44 tests), repository-wide pytest passed (51 tests),
+the frontend production build passed, and `git diff --check` passed.
+The port-8000 API error copy is development-only; the production bundle omits
+it. W2 Lambda and np end-to-end acceptance remain pending.
 
 | Stage | State | Evidence / next decision |
 | --- | --- | --- |
@@ -16,10 +24,9 @@ state. Historical stage detail remains in `documents/ROADMAP.md` and
 
 ## Repository audit
 
-- Current branch: `feat/auth-flow`.
-- Working tree contains substantial modified and untracked application and
-  infrastructure files. They predate W0 and are preserved. No commit or push
-  was made for W0.
+- Current review branch: `codex/editorial-ui-and-quotes`, based on
+  `origin/main`. The separate `feat/np-lambda-hosting` worktree retains its
+  uncommitted infrastructure changes and is excluded from this review.
 - Backend: FastAPI, DynamoDB holdings/quote repositories, Twelve Data latest
   prices, and local auth/portfolio/visitor additions on the working branch.
 - Frontend: React/TypeScript/Vite home and portfolio pages; approved pixel-art

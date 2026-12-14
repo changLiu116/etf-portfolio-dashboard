@@ -7,12 +7,6 @@ import { listHoldings, listPortfolios } from "./api";
 import { authEnabled, signOut } from "./auth";
 import { formatMoney, formatUpdatedAt, portfolioValue } from "./portfolio";
 import type { Holding, Portfolio, QuoteStatus } from "./types";
-import logo from "./assets/foliolo-logo-icon.png";
-import bannerArt from "./assets/portfolio-growth-banner.png";
-import oceanArt from "./assets/home-ocean-shell-scene.png";
-import sproutArt from "./assets/sprout-tile.png";
-import mountainArt from "./assets/mountain-tile.png";
-import headingSpark from "./assets/heading-spark.png";
 
 type Page = "home" | "portfolio";
 type SortKey = "created_at" | "ticker" | "price";
@@ -62,13 +56,13 @@ function Navbar({ page, portfolios, selectedId }: { page: Page; portfolios: Port
     <header className="site-header">
       <nav className="nav-shell" aria-label="Main navigation">
         <button className="brand" type="button" onClick={() => goTo("home")} aria-label="Foliolo home">
-          <img src={logo} alt="" /><span>Foliolo</span>
+          <span>foliolo</span>
         </button>
         <div className="nav-links">
-          <button className={page === "home" ? "nav-link active pixel-frame" : "nav-link"} type="button" aria-current={page === "home" ? "page" : undefined} onClick={() => goTo("home")}>Home</button>
+          <button className={page === "home" ? "nav-link active" : "nav-link"} type="button" aria-current={page === "home" ? "page" : undefined} onClick={() => goTo("home")}>Home</button>
           <details className="portfolio-nav" ref={portfolioMenu}>
-            <summary className={page === "portfolio" ? "nav-link active pixel-frame" : "nav-link"}>Portfolios <span className="nav-chevron" aria-hidden="true">⌄</span></summary>
-            <div className="portfolio-menu pixel-frame">
+            <summary className={page === "portfolio" ? "nav-link active" : "nav-link"}>Portfolios <span className="nav-chevron" aria-hidden="true">⌄</span></summary>
+            <div className="portfolio-menu">
               {portfolios.map((portfolio) => <button key={portfolio.portfolio_id} type="button" aria-current={selectedId === portfolio.portfolio_id && page === "portfolio" ? "page" : undefined} onClick={() => { portfolioMenu.current!.open = false; goTo("portfolio", portfolio.portfolio_id); }}>{portfolio.name}</button>)}
               {portfolios.length === 0 && <small>No portfolios yet</small>}
             </div>
@@ -88,16 +82,19 @@ function HomePage({ portfolios, holdings, selectedId, loading, error, hasLoaded,
   const [deleting, setDeleting] = useState(false);
   return (
     <main className="home-page">
+      <section className="home-hero" aria-label="Welcome to Foliolo">
+        <div className="home-hero-copy"><span className="editorial-label">Your investments, in perspective</span><h1>A clearer<br />view of<br /><em>what you hold.</em></h1><p>Your portfolios and the details that matter, calmly in one place.</p></div>
+        <div className="home-hero-art" aria-hidden="true"><span className="hero-orb" /><span className="hero-orb-small" /></div>
+      </section>
       <div className="home-content">
         <div className="home-heading">
-          <h1>My Portfolios <img className="heading-spark" src={headingSpark} alt="" aria-hidden="true" /></h1>
-          <div className="home-toolbar"><p>{loading ? "Loading portfolios…" : `${portfolios.length} ${portfolios.length === 1 ? "portfolio" : "portfolios"}`}</p><div className="home-toolbar-actions"><button className="toolbar-action pixel-frame" type="button" disabled={role === "visitor" && portfolios.length >= 2} onClick={() => setCreating(true)}>＋ New Portfolio</button>{!loading && portfolios.length > 0 && <button className="toolbar-action pixel-frame" type="button" onClick={() => setDeleting(true)}>▤ Delete portfolio</button>}</div></div>
+          <h2>Your portfolios</h2>
+          <div className="home-toolbar"><p>{loading ? "Loading portfolios…" : `${portfolios.length} ${portfolios.length === 1 ? "portfolio" : "portfolios"}`}</p><div className="home-toolbar-actions"><button className="toolbar-action" type="button" disabled={role === "visitor" && portfolios.length >= 2} onClick={() => setCreating(true)}>＋ New Portfolio</button>{!loading && portfolios.length > 0 && <button className="toolbar-action" type="button" onClick={() => setDeleting(true)}>▤ Delete portfolio</button>}</div></div>
         </div>
         {error && <div className="inline-alert" role="alert">{error} {!hasLoaded && <button className="retry-link" type="button" onClick={onRetry}>Try again</button>}</div>}
         <div className="portfolio-list" aria-busy={loading}>
-          {loading ? <div className="portfolio-loading-frame pixel-frame"><LoadingMark /></div> : portfolios.map((portfolio) => <button key={portfolio.portfolio_id} className="portfolio-row pixel-frame" type="button" onClick={() => goTo("portfolio", portfolio.portfolio_id)}
+          {loading ? <div className="portfolio-loading-frame"><LoadingMark label="Loading portfolios" /></div> : portfolios.map((portfolio) => <button key={portfolio.portfolio_id} className="portfolio-row" type="button" onClick={() => goTo("portfolio", portfolio.portfolio_id)}
               aria-label={`Open ${portfolio.name}`}>
-              <img className="portfolio-icon" src={mountainArt} alt="" aria-hidden="true" />
               <span className="portfolio-row-name"><strong>{portfolio.name}</strong><small>{portfolio.portfolio_id === selectedId && hasLoaded ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : "Open portfolio"}</small></span>
               {portfolio.portfolio_id === selectedId && value && <span className="portfolio-row-value">{formatMoney(value.total, value.currency)}</span>}
               <span className="row-chevron" aria-hidden="true">›</span>
@@ -106,7 +103,6 @@ function HomePage({ portfolios, holdings, selectedId, loading, error, hasLoaded,
         {!loading && !error && portfolios.length === 0 && <p className="quiet-state">You don’t have a portfolio yet. Create one to get started.</p>}
         {role === "visitor" && <p className="home-footnote">Visitor accounts can keep up to 2 portfolios with 20 tickers each.</p>}
       </div>
-      <img className="home-ocean-art" src={oceanArt} alt="" aria-hidden="true" />
       {creating && <PortfolioDialog kind="create" onClose={() => setCreating(false)} onCreated={onCreated} />}
       {deleting && <PortfolioDialog kind="delete" portfolios={portfolios} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); window.location.reload(); }} />}
     </main>
@@ -114,8 +110,7 @@ function HomePage({ portfolios, holdings, selectedId, loading, error, hasLoaded,
 }
 
 function TickerBadge({ ticker }: { ticker: string }) {
-  const tone = ticker.charCodeAt(0) % 2 === 0 ? "gold" : "blue";
-  return <span className={`ticker-badge ${tone} pixel-frame`}>{ticker}</span>;
+  return <span className="ticker-badge">{ticker}</span>;
 }
 
 function quoteTime(holding: Holding): string | null {
@@ -150,7 +145,7 @@ function HoldingsTable({ holdings, showValue, value, hasLoaded }: { holdings: Ho
 
   return (
     <div className="table-side">
-      <div className="holdings-table-frame pixel-frame">
+      <div className="holdings-table-frame">
         <div className="table-scroller">
           <table className="holdings-table">
             <thead><tr>
@@ -187,12 +182,12 @@ function HoldingsTable({ holdings, showValue, value, hasLoaded }: { holdings: Ho
       <div className="pagination">
         <span>Showing {from}–{to} of {holdings.length}</span>
         <div className="page-controls" aria-label="Table pagination">
-          <button className="pixel-frame" type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>‹</button>
-          <span className="current-page pixel-frame" aria-current="page">{currentPage}</span>
+          <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>‹</button>
+          <span className="current-page" aria-current="page">{currentPage}</span>
           <span className="page-total">of {pages}</span>
-          <button className="pixel-frame" type="button" aria-label="Next page" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>›</button>
+          <button type="button" aria-label="Next page" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>›</button>
         </div>
-        <label className="page-size">Rows <span className="pixel-select pixel-frame"><select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></span></label>
+        <label className="page-size">Rows <span className="pixel-select"><select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></span></label>
       </div>
     </div>
   );
@@ -207,32 +202,33 @@ function PortfolioPage({ portfolio, holdings, loading, error, updatedAt, onRefre
     <main className="portfolio-page">
       <section className="portfolio-hero" aria-labelledby="portfolio-title">
         <div className="hero-copy">
-          <div className="portfolio-title-row"><img className="hero-icon" src={sproutArt} alt="" aria-hidden="true" /><div><h1 id="portfolio-title">{portfolio?.name ?? "Portfolio"}</h1><p>{updatedAt ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : loading ? "Loading holdings…" : "Holdings unavailable"}</p></div></div>
-          {portfolio && <div className="portfolio-actions"><button type="button" className="toolbar-action pixel-frame" onClick={() => setPortfolioDialog("rename")}>Rename portfolio</button><button type="button" className="toolbar-action pixel-frame" onClick={() => setPortfolioDialog("delete")}>Delete portfolio</button></div>}
+          <div className="portfolio-title-row"><div><span className="editorial-label">Portfolio overview</span><h1 id="portfolio-title">{portfolio?.name ?? "Portfolio"}</h1><p>{updatedAt ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : loading ? "Loading holdings…" : "Holdings unavailable"}</p></div></div>
+          {portfolio && <div className="portfolio-actions"><button type="button" className="toolbar-action" onClick={() => setPortfolioDialog("rename")}>Rename portfolio</button><button type="button" className="toolbar-action" onClick={() => setPortfolioDialog("delete")}>Delete portfolio</button></div>}
           {value && <div className="portfolio-total"><strong>{formatMoney(value.total, value.currency)}</strong><small>Estimated current value · {value.currency}</small></div>}
+          {!value && !loading && holdings.length > 0 && <div className="portfolio-total unavailable"><strong>Unavailable</strong><small>Estimated value needs quantities and usable same-currency quotes for every holding.</small></div>}
         </div>
-        <div className="banner-art-wrap"><img src={bannerArt} alt="" aria-hidden="true" /></div>
+        <div className="portfolio-hero-art" aria-hidden="true"><span className="hero-orb" /><span className="hero-orb-small" /></div>
       </section>
 
       <section className="holdings-section" aria-labelledby="holdings-heading">
         {!value && holdings.length > 0 && <p className="availability-note">Value and weight need quantities and current quotes for every holding in one currency.</p>}
-        {error && <div className="inline-alert" role="alert">{error} Existing prices are still shown.</div>}
+        {error && <div className="inline-alert" role="alert">{error}{holdings.some((holding) => holding.market_quote) ? " Previously loaded prices are still shown." : ""}</div>}
         <div className="holdings-toolbar">
           <h2 id="holdings-heading" className="section-tab">Holdings</h2>
           <span className="updated-label">{updatedAt ? `Updated: ${formatUpdatedAt(updatedAt)}` : "Not refreshed yet"}</span>
           <div className="toolbar-spacer" />
-          <button className="refresh-button pixel-frame" type="button" onClick={onRefresh} disabled={loading} aria-label="Refresh all holdings and market quotes">{loading ? "Refreshing…" : "↻ Refresh"}</button>
+          <button className="refresh-button" type="button" onClick={onRefresh} disabled={loading} aria-label="Refresh all holdings and market quotes">{loading ? "Refreshing…" : "↻ Refresh"}</button>
           <span className="toolbar-divider" aria-hidden="true" />
           <label className="toggle-label" title={value ? "Show estimated values and holding allocation" : "Requires quantity and a current quote for every holding in one currency"}>
             <span>Show value &amp; weight</span>
             <input type="checkbox" checked={detailsVisible} disabled={!value} onChange={(event) => setShowValue(event.target.checked)} />
             <span className="toggle-track" aria-hidden="true"><span /></span>
           </label>
-          <button className="toolbar-action pixel-frame" type="button" onClick={() => setDialogKind("add")}>＋ Add ticker</button>
-          <button className="toolbar-action pixel-frame" type="button" onClick={() => setDialogKind("delete")} disabled={holdings.length === 0}>▤ Delete ticker</button>
+          <button className="toolbar-action" type="button" onClick={() => setDialogKind("add")}>＋ Add ticker</button>
+          <button className="toolbar-action" type="button" onClick={() => setDialogKind("delete")} disabled={holdings.length === 0}>▤ Delete ticker</button>
         </div>
         <div className={loading ? "holdings-content loading" : detailsVisible ? "holdings-content with-allocation" : "holdings-content"} aria-busy={loading}>
-          {loading ? <div className="holdings-table-frame pixel-frame loading-table-frame"><LoadingMark /></div> : <>
+          {loading ? <div className="holdings-table-frame loading-table-frame"><LoadingMark label="Loading holdings" /></div> : <>
             <HoldingsTable holdings={holdings} showValue={detailsVisible} value={value} hasLoaded={updatedAt !== null} />
             {detailsVisible && <AllocationChart allocations={value.allocations} holdingCount={holdings.length} />}
           </>}

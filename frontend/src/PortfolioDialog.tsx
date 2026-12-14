@@ -45,13 +45,13 @@ export default function PortfolioDialog({ kind, portfolio, portfolios, onClose, 
       setSaving(false);
     }
   }
-  return <dialog ref={dialogRef} className="holding-dialog pixel-frame" onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault(); }} aria-labelledby="portfolio-dialog-title">
-    <div className="dialog-top"><h2 id="portfolio-dialog-title">{kind === "create" ? "New portfolio" : kind === "rename" ? "Rename portfolio" : "Delete portfolio"}</h2><button className="dialog-x pixel-frame" type="button" disabled={saving} onClick={onClose} aria-label="Close dialog">×</button></div>
+  return <dialog ref={dialogRef} className="holding-dialog" onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault(); }} aria-labelledby="portfolio-dialog-title">
+    <div className="dialog-top"><h2 id="portfolio-dialog-title">{kind === "create" ? "New portfolio" : kind === "rename" ? "Rename portfolio" : "Delete portfolio"}</h2><button className="dialog-x" type="button" disabled={saving} onClick={onClose} aria-label="Close dialog">×</button></div>
     <form onSubmit={(event) => void submit(event)}>
       {kind === "delete" ? <><p className="dialog-explanation">{portfolio ? `Delete ${portfolio.name} and all of its holdings?` : "Select the portfolio you want to delete. Its holdings will also be removed."} This cannot be undone.</p>{!portfolio && <label className="dialog-field">Portfolio <span className="required">*</span><select autoFocus required value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose a portfolio</option>{portfolios?.map((item) => <option key={item.portfolio_id} value={item.portfolio_id}>{item.name}</option>)}</select></label>}</>
         : <label className="dialog-field">Portfolio name <span className="required">*</span><input autoFocus required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Core Growth" /></label>}
       {error && <p className="dialog-error" role="alert">{error}</p>}
-      <div className="dialog-actions"><button className="dialog-cancel pixel-frame" type="button" disabled={saving} onClick={onClose}>Cancel</button><button className={kind === "delete" ? "dialog-confirm danger pixel-frame" : "dialog-confirm pixel-frame"} type="submit" disabled={saving || (kind !== "delete" && !name.trim()) || (kind === "delete" && !portfolio && !selectedId)}>{saving ? "Saving…" : kind === "create" ? "Create portfolio" : kind === "rename" ? "Save name" : "Delete portfolio"}</button></div>
+      <div className="dialog-actions"><button className="dialog-cancel" type="button" disabled={saving} onClick={onClose}>Cancel</button><button className={kind === "delete" ? "dialog-confirm danger" : "dialog-confirm"} type="submit" disabled={saving || (kind !== "delete" && !name.trim()) || (kind === "delete" && !portfolio && !selectedId)}>{saving ? "Saving…" : kind === "create" ? "Create portfolio" : kind === "rename" ? "Save name" : "Delete portfolio"}</button></div>
     </form>
   </dialog>;
 }

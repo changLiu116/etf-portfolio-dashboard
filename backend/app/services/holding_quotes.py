@@ -65,7 +65,10 @@ class HoldingQuoteService:
                 fetched_at = datetime.fromisoformat(str(cached["fetched_at"]))
                 if now - fetched_at < timedelta(hours=1):
                     return cached, "cached"
-                if not self._market_open(now):
+                # A quote can remain cached across several closed sessions.
+                # Recheck old cache entries on demand so a newly added ticker
+                # does not inherit a price from days earlier indefinitely.
+                if not self._market_open(now) and now - fetched_at < timedelta(days=1):
                     return cached, "stale"
             if self._client is None:
                 return cached, "stale" if cached else "unavailable"
