@@ -215,7 +215,9 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   its value was not read. No AWS resources or data were changed.
 - The owner authorized completing W2 implementation and validation, with
   explicit confirmation required before creating resources that incur new
-  charges. PR #11 still needs review/merge, followed by a published `np.v*`
+  charges. The itemized plan is in `docs/W2-np-deployment-approval.md`.
+  The optional WAF template also passed CloudFormation `ValidateTemplate`.
+  PR #11 still needs review/merge, followed by a published `np.v*`
   release from `main`, disabled-site stack bootstrap, private frontend upload,
   and controlled public browser acceptance. No new release has been published.
 
