@@ -61,6 +61,14 @@ in `documents/ROADMAP.md`.
 
 ## Stage W2 — Lambda-backed np website and end-to-end acceptance
 
+**Approved visual amendment (2026-12-10):** The owner selected 01A.1 for
+the existing frontend. Restyle Home, portfolio, holdings, auth, and dialogs
+with espresso and ivory, champagne-gold supporting text, and a restrained
+violet action color. Remove live pixel art; preserve account, portfolio,
+quote, and unavailable-data behavior. Acceptance requires a passing frontend
+build, local owner review, and no fabricated financial values. W2 cloud gates
+remain separate.
+
 - **Objective:** Make the frontend available in np with a Lambda-hosted API,
   Cognito sign-in, and private account data.
 - **Scope:** Adapt the FastAPI API for Lambda, prepare an authenticated HTTP

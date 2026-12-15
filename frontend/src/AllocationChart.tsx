@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Allocation } from "./portfolio";
 
-const colors = ["#1764dc", "#ffcf35", "#6aaffb", "#f1a511", "#a8d8ff", "#b9cbe4"];
+const colors = ["#493329", "#816044", "#9b8261", "#6e4a79", "#baa68f", "#d9c9b7"];
 
 interface Props {
   allocations: Allocation[];

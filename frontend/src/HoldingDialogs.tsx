@@ -53,8 +53,8 @@ export default function HoldingDialog({ kind, holdings, portfolioId, onClose, on
   }
 
   return (
-    <dialog ref={dialogRef} className="holding-dialog pixel-frame" onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault(); }} aria-labelledby="holding-dialog-title">
-      <div className="dialog-top"><h2 id="holding-dialog-title">{kind === "add" ? "Add ticker" : "Delete ticker"}</h2><button type="button" className="dialog-x pixel-frame" onClick={onClose} disabled={saving} aria-label="Close dialog">×</button></div>
+    <dialog ref={dialogRef} className="holding-dialog" onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault(); }} aria-labelledby="holding-dialog-title">
+      <div className="dialog-top"><h2 id="holding-dialog-title">{kind === "add" ? "Add ticker" : "Delete ticker"}</h2><button type="button" className="dialog-x" onClick={onClose} disabled={saving} aria-label="Close dialog">×</button></div>
       <form onSubmit={(event) => void submit(event)}>
         {kind === "add" ? <>
           <label className="dialog-field">Ticker <span className="required">*</span><input autoFocus required maxLength={20} placeholder="e.g. VOO" value={ticker} onChange={(event) => setTicker(event.target.value)} autoCapitalize="characters" /></label>
@@ -67,7 +67,7 @@ export default function HoldingDialog({ kind, holdings, portfolioId, onClose, on
           <label className="dialog-field">Holding <span className="required">*</span><select required value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose a holding</option>{holdings.map((holding) => <option key={holding.holding_id} value={holding.holding_id}>{holding.ticker} · {holding.exchange} · {holding.currency}{holding.account ? ` · ${holding.account}` : ""}</option>)}</select></label>
         </>}
         {error && <p className="dialog-error" role="alert">{error}</p>}
-        <div className="dialog-actions"><button className="dialog-cancel pixel-frame" type="button" onClick={onClose} disabled={saving}>Cancel</button><button className={kind === "add" ? "dialog-confirm pixel-frame" : "dialog-confirm danger pixel-frame"} type="submit" disabled={saving}>{saving ? "Saving…" : kind === "add" ? "Add ticker" : "Delete ticker"}</button></div>
+        <div className="dialog-actions"><button className="dialog-cancel" type="button" onClick={onClose} disabled={saving}>Cancel</button><button className={kind === "add" ? "dialog-confirm" : "dialog-confirm danger"} type="submit" disabled={saving}>{saving ? "Saving…" : kind === "add" ? "Add ticker" : "Delete ticker"}</button></div>
       </form>
     </dialog>
   );
