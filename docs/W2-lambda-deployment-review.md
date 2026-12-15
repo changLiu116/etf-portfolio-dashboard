@@ -131,3 +131,23 @@ If the live API fails after exposure, disable CloudFront and restore the
 previous Lambda image digest. Do not migrate or delete portfolio data during
 rollback. The complete live gate and actual costs belong in the W2 delivery
 report; until then W2 remains pending acceptance.
+
+## 2026-12-15 readiness addendum
+
+UI PR #12 is merged into `main`. The Lambda PR #11 is being updated with that
+commit so the next np release contains both changes. The merged checkout
+passed 50 backend tests, 7 EKS-tool tests, 4 Lambda-tool tests, 5 web-tool
+tests, the frontend production build, and the local Lambda container smoke
+test. Python statement/branch coverage was 72%. The Vite `/api/health` proxy
+returned 200 against local FastAPI; desktop and narrow sign-in-gate renders
+were inspected. These local checks do not establish Cognito or CloudFront
+behavior.
+
+The owner signed into AWS for a read-only inventory. The np website stack,
+API Lambda, and Cognito pool are absent. The existing np DynamoDB table and
+immutable ECR repository are present, and CloudFormation accepted the
+template. No new AWS resources or data were changed. The owner asked to
+complete W2 but requires a concrete charge review and confirmation before
+creating paid resources. Stack creation, release publication, public access,
+real email sign-up, browser login, and EKS retirement therefore remain
+unverified or pending their respective gates.

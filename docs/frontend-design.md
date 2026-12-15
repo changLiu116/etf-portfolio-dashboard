@@ -1,5 +1,20 @@
 # Approved Foliolo frontend design
 
+## Current direction — 01A.1 (approved 2026-12-10)
+
+The owner replaced the former pixel-art direction with the 01A.1 editorial
+concept in [the shortlisted preview](design-explorations/01-shortlist.html).
+Espresso text and ivory surfaces dominate. The home hero uses warm sculptural
+CSS forms, champagne-gold supporting text, and a restrained violet primary
+action. Do not show the short gold/violet line on the hero. Use clean rules,
+generous whitespace, and modern typography throughout Home, portfolio,
+holdings, dialogs, and sign-in. No pixel imagery appears in the live UI.
+
+The following historical design rules describe the earlier accepted concept;
+they are superseded wherever they specify pixel art, blue/gold identity,
+pixel fonts, stepped frames, the ocean scene, or the decorative growth banner.
+Functional and data-integrity rules still apply.
+
 This specification preserves the user's design direction and later corrections.
 The source requirements remain in the user's Foliolo UI brief; repository
 reference copies are in [design-references](design-references/README.md).

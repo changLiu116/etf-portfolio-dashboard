@@ -1,10 +1,16 @@
 # Development progress
 
-Updated: 2026-12-08 (Asia/Shanghai). This file records the current working
+Updated: 2026-12-15 (Asia/Shanghai). This file records the current working
 state. Historical stage detail remains in `documents/ROADMAP.md` and
 `documents/CHANGELOG.md`.
 
 ## Current gate
+
+The owner accepted the 01A.1 editorial UI and revised loader, and merged PR
+#12 into `main` on 2026-12-15. The port-8000 API error copy is development-only;
+the production bundle omits it. PR #11 prepares Lambda hosting and is being
+synced with the merged UI. No new np release has been published. W2 Lambda and
+np end-to-end acceptance remain pending.
 
 | Stage | State | Evidence / next decision |
 | --- | --- | --- |
@@ -16,18 +22,18 @@ state. Historical stage detail remains in `documents/ROADMAP.md` and
 
 ## Repository audit
 
-- Current branch: `feat/np-lambda-hosting`, fast-forwarded to merged
-  `origin/main` commit `dde82df`. W2 files are uncommitted. Superseded local
-  EKS/NLB preparation remains in the worktree and must stay out of the W2 PR.
+- Current review branch: `feat/np-lambda-hosting`, merged locally with
+  `main` at `afa5423` for PR #11. Superseded EKS/NLB preparation remains
+  uncommitted in the original worktree and is excluded from PR #11.
 - Backend: FastAPI, DynamoDB holdings/quote repositories, Twelve Data latest
   prices, and local auth/portfolio/visitor additions on the working branch.
-- Frontend: React/TypeScript/Vite home and portfolio pages; approved pixel-art
-  assets; Cognito client and portfolio dialogs on the working branch.
+- Frontend: React/TypeScript/Vite with the approved 01A.1 editorial UI;
+  Cognito client and portfolio dialogs are present.
 - AWS: np ECR and EKS backend exist per repository documentation. The
   CloudFront/S3/Cognito website, private API origin, WAF, and visitor cleanup
   are prepared but not confirmed live by this audit.
 - CI: `.github/workflows/backend-np-ecr.yml` is release-triggered for `np.v*`;
-  current uncommitted edits add frontend verification and publication steps.
+  PR #11 adds Lambda and frontend verification and publication steps.
 - Data limits: Twelve Data quote coverage and CAD/FX support remain limited.
   Historical daily prices are planned, not implemented.
 
@@ -185,6 +191,34 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   until that choice is resolved. The PR must merge to `main` before a release
   can pass its ancestry gate. Live sign-in remains unverified.
 
+## 2026-12-15 joint np preparation
+
+- The owner merged UI PR #12 into `main` at `afa5423` and asked to verify the
+  editorial frontend, Lambda API, and public website together in the next np
+  cycle. PR #11 needed a merge with `main`; its two conflicts were resolved in
+  `PROGRESS.md` and the sign-in gate. The gate retains the 01A.1 styles and
+  loading animation, and says “Sign in” while public registration is disabled.
+- In an isolated checkout of the merged result, `backend/.venv/bin/pytest -q
+  backend/tests` passed (50 tests), `bash scripts/test_coverage.sh` passed
+  (50 backend, 7 EKS, 4 Lambda, 5 web; 72% combined Python coverage), and
+  `cd frontend && npm run build` passed. A fresh `linux/amd64` Lambda image
+  built locally; its runtime emulator returned `/health` 200 and `/me` 401
+  for missing and malformed tokens. Local FastAPI `/health` and Vite
+  `/api/health` both returned 200. A browser rendered the sign-in gate at
+  desktop and 500-pixel narrow window sizes without clipping. Real Cognito
+  sign-in and CloudFront routing remain cloud acceptance checks.
+- AWS CLI sign-in succeeded for account `675474619679`. Read-only checks found
+  no `etf-dashboard-np-web` stack, no np API Lambda, and no np Cognito pool.
+  CloudFormation accepted the nine-parameter Lambda website template. The
+  existing np DynamoDB table is active with on-demand billing, and the np ECR
+  repository is immutable. The existing secret was identified by name only;
+  its value was not read. No AWS resources or data were changed.
+- The owner authorized completing W2 implementation and validation, with
+  explicit confirmation required before creating resources that incur new
+  charges. PR #11 still needs review/merge, followed by a published `np.v*`
+  release from `main`, disabled-site stack bootstrap, private frontend upload,
+  and controlled public browser acceptance. No new release has been published.
+
 ## Decisions and constraints carried forward
 
 - The user approves each stage after receiving a delivery report; approval
@@ -195,8 +229,8 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
 - Owner and visitor data should be isolated by account/portfolio IDs. The
   visitor target is a private Demo portfolio, up to two portfolios, 20 tickers
   per portfolio, and seven-day inactivity expiry.
-- The frontend follows the supplied Foliolo pixel-art references. The newest
-  home artwork uses a continuous source image on the current branch.
+- The frontend uses the owner-approved 01A.1 editorial design, with espresso,
+  ivory, restrained gold and violet, and no pixel art in the live UI.
 - Paid AWS resources, public exposure, production launch, and provider-plan
   upgrades require explicit decisions after a concrete review.
 
@@ -206,8 +240,9 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
 - Existing owner-created portfolios with more than 48 holdings cannot be
   deleted in one DynamoDB transaction; the API now tells users to remove some
   holdings first.
-- W2 needs authorization for the reviewed paid AWS setup; local tests cannot
-  prove Cognito, CloudFront, or visitor cleanup in np.
+- W2 needs explicit confirmation of the reviewed incremental AWS charges
+  before stack creation; local tests cannot prove Cognito, CloudFront, or
+  visitor cleanup in np.
 - GKE comparison remains open in the historical Stage 6 roadmap; W2 will
   evaluate whether it affects the hosting decision.
 - Production and historical data have no approved implementation stage yet.

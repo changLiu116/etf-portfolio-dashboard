@@ -89,17 +89,34 @@ def test_provider_failure_returns_stale_quote(monkeypatch) -> None:
     assert result[0]["market_quote"]["price"] == Decimal("100.25")
 
 
-def test_closed_market_keeps_old_quote_without_provider_call(monkeypatch) -> None:
+def test_closed_market_reuses_recent_quote_without_provider_call(monkeypatch) -> None:
     store = QuoteStore()
     client = QuoteClient()
     service = HoldingQuoteService(store, client)
     service.enrich([holding("one")])
-    store.items[("VTI", "NYSE ARCA")]["fetched_at"] = "2020-01-01T00:00:00+00:00"
+    store.items[("VTI", "NYSE ARCA")]["fetched_at"] = (
+        datetime.now(UTC) - timedelta(hours=2)
+    ).isoformat()
     monkeypatch.setattr(service, "_market_open", lambda now: False)
 
     result = service.enrich([holding("one")])
     assert result[0]["quote_status"] == "stale"
     assert client.calls == 1
+
+
+def test_closed_market_refreshes_quote_cached_days_ago(monkeypatch) -> None:
+    store = QuoteStore()
+    client = QuoteClient()
+    service = HoldingQuoteService(store, client)
+    service.enrich([holding("one")])
+    store.items[("VTI", "NYSE ARCA")]["fetched_at"] = (
+        datetime.now(UTC) - timedelta(days=6)
+    ).isoformat()
+    monkeypatch.setattr(service, "_market_open", lambda now: False)
+
+    result = service.enrich([holding("one")])
+    assert result[0]["quote_status"] == "refreshed"
+    assert client.calls == 2
 
 
 def test_usd_holding_on_non_us_exchange_skips_provider() -> None:

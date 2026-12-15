@@ -209,8 +209,9 @@ inside holding items.
 The backend returns a quote fetched within the past one hour from DynamoDB.
 During weekday US market hours (09:30–16:00 America/New_York), an older quote
 is refreshed on demand through Twelve Data and the `LATEST` item is replaced.
-Outside those hours, an existing old quote is returned as `stale`. A missing
-quote may be fetched on demand even outside market hours. Provider errors
+Outside those hours, a cached quote fetched within the past day is returned as
+`stale`; older cache entries are refreshed on demand. A missing quote may be
+fetched on demand even outside market hours. Provider errors
 return the last cached quote as `stale`, or `unavailable` if none exists.
 Twelve Data returned a 404 for `exchange=NYSE ARCA` on VOO while accepting
 `exchange=NYSE` and `mic_code=ARCX`; the Phase 1 adapter does not translate

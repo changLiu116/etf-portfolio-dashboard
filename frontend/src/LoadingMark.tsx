@@ -1,9 +1,10 @@
-const frames = ["fOliolo", "foliOlo", "foliolO"];
+import loadingGif from "./assets/foliolo-loading.gif";
 
-export default function LoadingMark() {
+export default function LoadingMark({ label = "Loading" }: { label?: string }) {
   return (
-    <div className="loading-mark" role="status" aria-label="Loading portfolio">
-      {frames.map((frame) => <span key={frame} aria-hidden="true">{frame}</span>)}
+    <div className="loading-mark" role="status" aria-label={label}>
+      <img src={loadingGif} alt="" aria-hidden="true" width="240" height="68" />
+      <span className="loading-caption" aria-hidden="true">{label}</span>
     </div>
   );
 }
