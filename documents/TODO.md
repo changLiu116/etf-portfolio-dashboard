@@ -51,7 +51,7 @@
 - [x] Merge the release workflow to `main`.
 - [x] Publish `np.v0.0.1` from `main` and verify its first OIDC-backed ECR push.
 - [x] Add EKS rollout automation after the `np` deployment is configured.
-- [x] Verify the automated rollout with the next published `np.v*` release.
+- [x] Verify the earlier EKS automated rollout with `np.v0.0.2`.
 
 ## Completed: Stage 5 ECR
 
