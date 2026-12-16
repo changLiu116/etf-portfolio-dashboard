@@ -9,7 +9,7 @@
 | 5 | Push the backend image to an `np` Amazon ECR repository | Complete |
 | 6 | Deploy the backend to `np` Amazon EKS, then compare with GKE | In progress: np backend deployed and verified; GKE comparison remains |
 | 7 | Build the React/TypeScript/Vite frontend | Complete locally; np hosting, Cognito sign-in, private visitor portfolios, and cleanup prepared for review |
-| 8 | CI/CD and production hardening | In progress: release-based np backend rollout and prepared frontend publishing; production remains |
+| 8 | CI/CD and production hardening | In progress: tag-push np Lambda rollout and prepared frontend publishing; production remains |
 
 ## Market data scope
 
@@ -29,6 +29,6 @@ alerts, and exploratory analytics. Their timing and detailed design remain open.
 The `np` deployment comes before production. It will supply the same
 `TWELVE_DATA_API_KEY` environment variable from AWS Secrets Manager at runtime
 and use workload IAM credentials for its own DynamoDB table. The intended
-promotion path is local development, then a verified `np.v*` release in np,
+promotion path is local development, then a verified `np.v*` tag deployment in np,
 then a reviewed production deployment of the same image digest. Production
 data, secrets, IAM, and deployment configuration will be separate.
