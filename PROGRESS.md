@@ -266,9 +266,11 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
 - The owner requested a tag-push trigger for future np deployments. The workflow
   now listens for pushes of `np.v*` tags and uses `github.ref_name` for image and
   deployment inputs. The main-ancestry gate and tag-scoped AWS OIDC trust remain.
-  Local validation: workflow trigger test and existing web release tests. Live
-  tag-push verification awaits merge and a fresh tag; the existing tag does not
-  replay when the workflow changes.
+  Local validation: 11 web tests passed, including actual malformed-tag and
+  main-ancestry shell checks plus a frontend dependency graph check. Operator
+  runbooks now use the new tag-push flow; historical EKS notes are identified.
+  Live tag-push verification awaits merge and a fresh tag; the existing tag
+  does not replay when the workflow changes.
 
 ## Decisions and constraints carried forward
 
