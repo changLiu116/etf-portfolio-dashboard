@@ -1,6 +1,6 @@
 # Development progress
 
-Updated: 2026-12-15 (Asia/Shanghai). This file records the current working
+Updated: 2026-12-16 (Asia/Shanghai). This file records the current working
 state. Historical stage detail remains in `documents/ROADMAP.md` and
 `documents/CHANGELOG.md`.
 
@@ -8,9 +8,11 @@ state. Historical stage detail remains in `documents/ROADMAP.md` and
 
 The owner accepted the 01A.1 editorial UI and revised loader, and merged PR
 #12 into `main` on 2026-12-15. The port-8000 API error copy is development-only;
-the production bundle omits it. PR #11 prepares Lambda hosting and is being
-synced with the merged UI. No new np release has been published. W2 Lambda and
-np end-to-end acceptance remain pending.
+the production bundle omits it. PR #11 merged to `main`. The owner published
+`np.v0.0.3` on 2026-12-16: Actions run 49784432989 passed verification and
+published the Lambda image to ECR. Lambda and frontend deployment jobs skipped
+because their required repository variables are unset. W2 np end-to-end
+acceptance remains pending.
 
 | Stage | State | Evidence / next decision |
 | --- | --- | --- |
@@ -254,13 +256,27 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   `./backend[dev]` and passed all 7 web tests without an extra PyYAML install.
   Final PR publication is in progress.
 
+## 2026-12-16 release trigger correction
+
+- The owner's published `np.v0.0.3` release triggered Actions run 49784432989
+  on commit `16daa998`; `verify` and `publish_np` succeeded. `deploy_lambda_np`
+  and `publish_frontend_np` skipped because the np stack output variables were
+  not configured. A successful workflow run here proves ECR publication, not
+  Lambda or website availability.
+- The owner requested a tag-push trigger for future np deployments. The workflow
+  now listens for pushes of `np.v*` tags and uses `github.ref_name` for image and
+  deployment inputs. The main-ancestry gate and tag-scoped AWS OIDC trust remain.
+  Local validation: workflow trigger test and existing web release tests. Live
+  tag-push verification awaits merge and a fresh tag; the existing tag does not
+  replay when the workflow changes.
+
 ## Decisions and constraints carried forward
 
 - The user approves each stage after receiving a delivery report; approval
   does not roll forward automatically.
-- Backend images and np deployment are triggered by a published `np.v*`
-  GitHub Release under the existing workflow. A bare tag or push does not
-  trigger publication.
+- After this workflow change merges to `main`, pushes of new `np.v*` tags
+  trigger np verification and eligible deployment. Creating or editing a
+  GitHub Release is optional and does not trigger the workflow.
 - Owner and visitor data should be isolated by account/portfolio IDs. The
   visitor target is a private Demo portfolio, up to two portfolios, 20 tickers
   per portfolio, and seven-day inactivity expiry.
