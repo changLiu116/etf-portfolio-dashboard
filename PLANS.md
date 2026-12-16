@@ -81,7 +81,7 @@ remain separate.
   Cognito sign-in, and private account data.
 - **Scope:** Adapt the FastAPI API for Lambda, prepare an authenticated HTTP
   API origin, finish S3/CloudFront/Cognito/SNS, move visitor cleanup to a
-  scheduled Lambda job, update release publication, and verify access and
+  scheduled Lambda job, update tag-based deployment, and verify access and
   costs. Retire the current EKS deployment only after a verified cutover.
   **Non-goals:** production launch, anonymous API access, and historical data.
 - **Dependencies:** W1 accepted; Lambda cost and security design reviewed;
@@ -93,19 +93,19 @@ remain separate.
   handling through the local Lambda adapter, including valid and rejected
   tokens; validate IAM and Cognito boundaries; prepare a costed change and
   rollback plan; implement and test the API and cleanup adapters; configure np only
-  after approval; publish a controlled `np.v*` release; verify owner/visitor
+  after approval; push a controlled new `np.v*` tag; verify owner/visitor
   isolation, quote calls, limits, cleanup, and billing.
 - **Acceptance criteria:** The approved np URL serves the frontend;
   admin-created accounts can sign in, public self-registration stays disabled,
   and the registration/verification/alert configuration is ready for a later
   switch; unauthenticated API requests fail; owner and
-  visitor data remain isolated; `/api/*` reaches Lambda; a release deploys
+  visitor data remain isolated; `/api/*` reaches Lambda; a tag push deploys
   the verified artifact; cleanup and cost controls are observable; rollback
   is tested or explicitly marked unverified before EKS retirement.
 - **Automated validation:** Backend pytest; Lambda/API integration tests;
   local container checks for valid owner/visitor tokens and missing, expired,
   wrong-client, and malformed tokens; portfolio CRUD regression tests;
-  frontend build; template validation and least-privilege review; release
+  frontend build; template validation and least-privilege review; tag-push
   workflow checks; scripted health/auth/API smoke checks against np.
 - **Manual verification:** Owner signs in, checks their portfolio, uses an
   admin-created second visitor account, exercises Demo and quotas, confirms
