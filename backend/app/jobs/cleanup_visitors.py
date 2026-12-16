@@ -100,6 +100,8 @@ def handler(_event: dict | None, _context: object) -> dict[str, int]:
     table_name = os.environ["DYNAMODB_TABLE_NAME"]
     pool_id = os.environ["COGNITO_USER_POOL_ID"]
     owner_sub = os.environ["COGNITO_ALLOWED_SUB"]
+    if not owner_sub or owner_sub == "pending-owner":
+        raise RuntimeError("Set COGNITO_ALLOWED_SUB to the verified owner subject before visitor cleanup")
     cognito = boto3.client("cognito-idp", region_name=region)
     count = cleanup(boto3.resource("dynamodb", region_name=region).Table(table_name), cognito, pool_id, owner_sub=owner_sub)
     unconfirmed = cleanup_unconfirmed(cognito, pool_id)

@@ -236,6 +236,24 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   72% combined Python coverage). No cloud resource or release was changed by
   this decision.
 
+## PR #11 review follow-up
+
+- A detailed review reported four findings. The OIDC subject claim is valid
+  for this repository's immutable GitHub subject format: its owner and
+  repository IDs match GitHub, and the existing ECR publisher role has used
+  the same subject successfully on an `np.v*` release. The trust strings were
+  retained; the new roles still need live assumption checks after creation.
+- Added PyYAML to backend development dependencies so clean release runners
+  can import the web template tests. Guarded visitor cleanup against the
+  placeholder owner subject in both EventBridge scheduling and manual Lambda
+  invocation. Lambda release rollback now attempts every changed function and
+  reports all restoration failures while preserving the deployment error.
+- `bash scripts/test_coverage.sh` passed: 51 backend, 7 EKS, 5 Lambda, and 7
+  web tests; 72% combined Python coverage. CloudFormation `ValidateTemplate`
+  accepted the updated website template. A fresh virtual environment installed
+  `./backend[dev]` and passed all 7 web tests without an extra PyYAML install.
+  Final PR publication is in progress.
+
 ## Decisions and constraints carried forward
 
 - The user approves each stage after receiving a delivery report; approval

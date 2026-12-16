@@ -32,6 +32,24 @@ def test_scheduled_lambda_handler_uses_np_resources() -> None:
     remove_unconfirmed.assert_called_once_with(cognito, "np-pool")
 
 
+def test_scheduled_cleanup_rejects_unconfigured_owner_before_aws_access() -> None:
+    settings = {
+        "AWS_REGION": "us-east-2", "DYNAMODB_TABLE_NAME": "np-table",
+        "COGNITO_USER_POOL_ID": "np-pool", "COGNITO_ALLOWED_SUB": "pending-owner",
+    }
+    with patch.dict("os.environ", settings), \
+         patch("app.jobs.cleanup_visitors.boto3.resource") as resource, \
+         patch("app.jobs.cleanup_visitors.boto3.client") as client:
+        try:
+            handler({}, None)
+        except RuntimeError as exc:
+            assert "verified owner subject" in str(exc)
+        else:
+            raise AssertionError("Cleanup must refuse a placeholder owner subject")
+    resource.assert_not_called()
+    client.assert_not_called()
+
+
 def test_visitor_activity_extends_expiry_by_seven_days() -> None:
     table = Mock()
     table.get_item.return_value = {"Item": {"status": "active", "role": "visitor"}}

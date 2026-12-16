@@ -41,6 +41,9 @@ Conditions:
   EnableSite: !Equals [!Ref SiteEnabled, 'true']
   EnableSignups: !Equals [!Ref SignupEnabled, 'true']
   EnableCleanup: !Equals [!Ref CleanupEnabled, 'true']
+  CleanupSafe: !And
+    - !Condition EnableCleanup
+    - !Not [!Equals [!Ref OwnerSub, 'pending-owner']]
 Resources:
   SiteBucket:
     Type: AWS::S3::Bucket
@@ -290,7 +293,7 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       ScheduleExpression: 'cron(17 3 * * ? *)'
-      State: !If [EnableCleanup, ENABLED, DISABLED]
+      State: !If [CleanupSafe, ENABLED, DISABLED]
       Targets:
         - Id: visitor-cleanup
           Arn: !GetAtt CleanupFunction.Arn

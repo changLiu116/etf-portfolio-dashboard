@@ -54,10 +54,16 @@ def deploy(image: str, api_function: str, cleanup_function: str, endpoint: str, 
             changed.append(name)
             client.get_waiter("function_updated_v2").wait(FunctionName=name)
         check_api(endpoint)
-    except Exception:
+    except Exception as deployment_error:
+        rollback_errors = []
         for name in reversed(changed):
-            client.update_function_code(FunctionName=name, ImageUri=previous[name], Publish=True)
-            client.get_waiter("function_updated_v2").wait(FunctionName=name)
+            try:
+                client.update_function_code(FunctionName=name, ImageUri=previous[name], Publish=True)
+                client.get_waiter("function_updated_v2").wait(FunctionName=name)
+            except Exception as rollback_error:
+                rollback_errors.append(f"{name}: {rollback_error}")
+        if rollback_errors:
+            raise RuntimeError("Deployment failed and rollback was incomplete: " + "; ".join(rollback_errors)) from deployment_error
         raise
 
 

@@ -164,3 +164,23 @@ public registration path is closed; email self-registration and alert delivery
 are deferred. The separate WAF charge is excluded from this deployment.
 The local registration-default and signup-alert tests passed in the updated
 coverage run (50 backend, 7 EKS, 4 Lambda, 6 web; 72% Python coverage).
+
+## PR #11 detailed review follow-up
+
+The reported OIDC subject mismatch is not present: this repository was created
+after GitHub's immutable-subject rollout, its numeric owner/repository IDs
+match the trust policy, and an earlier `np.v*` run assumed the existing ECR
+publisher role with the same condition. The two new release roles still need
+live assumption checks when created.
+
+Three other findings were fixed. PyYAML is now a declared development
+dependency for clean CI runners. The cleanup schedule requires both its
+explicit enable switch and a configured owner subject, while the handler
+rejects the placeholder before AWS access. Failed Lambda deployments attempt
+rollback for every changed function and report incomplete restoration with
+the original error retained as the cause. Local validation passed 51 backend,
+7 EKS-tool, 5 Lambda-tool, and 7 web-tool tests (72% Python coverage), and
+CloudFormation accepted the revised website template. Live role assumption,
+cleanup, and rollback remain np acceptance checks. A clean virtual environment
+installed `./backend[dev]` and passed the web-tool tests, confirming PyYAML
+is declared for the release runner.

@@ -22,6 +22,17 @@ def release_steps() -> tuple[str, str]:
 
 
 class FrontendReleaseGateTests(unittest.TestCase):
+    def test_cleanup_schedule_requires_verified_owner(self):
+        template = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)
+        conditions = template["Conditions"]
+        self.assertEqual(conditions["EnableCleanup"], ["CleanupEnabled", "true"])
+        self.assertEqual(conditions["CleanupSafe"], [
+            "EnableCleanup", [["OwnerSub", "pending-owner"]]
+        ])
+        self.assertEqual(template["Resources"]["CleanupSchedule"]["Properties"]["State"], [
+            "CleanupSafe", "ENABLED", "DISABLED"
+        ])
+
     def test_signup_trigger_is_opt_in_and_permission_is_pool_scoped(self):
         template = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(template["Parameters"]["SignupEnabled"]["Default"], "false")
