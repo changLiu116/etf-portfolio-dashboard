@@ -1,5 +1,8 @@
 # Stage 6: np backend on EKS
 
+This is the historical np runtime and rollback path. The current `np.v*`
+tag-push workflow publishes a Lambda image; it does not update EKS.
+
 These files prepare a single-replica, private-access backend deployment in
 `us-east-2`. The Kubernetes Service is `ClusterIP`; use `kubectl port-forward`
 for initial verification. There is no public load balancer or frontend yet.
@@ -99,13 +102,13 @@ kubectl -n etf-dashboard-np rollout status deployment/backend --timeout=5m
 ```
 
 Before applying, inspect the rendered file and confirm its `image:` line has
-the expected ECR repository and `@sha256:` digest. For a later release,
-the release workflow runs `deploy_release.py` after ECR publication. It
-resolves the new `np.v*` tag to a digest, updates only the existing backend
-Deployment's image, waits for readiness, and restores the previous image if
-the rollout fails. The renderer remains available for reviewed configuration
-changes. The ECR repository uses immutable tags, so a published release tag
-cannot be silently repointed to another image.
+the expected ECR repository and `@sha256:` digest. The former EKS workflow
+ran `deploy_release.py` after ECR publication. That client resolves a chosen
+`np.v*` tag to a digest, updates only the existing backend Deployment's image,
+waits for readiness, and restores the previous image if the rollout fails.
+The current Lambda workflow does not run the EKS client. The renderer remains
+available for reviewed rollback or configuration changes. ECR image tags are
+immutable.
 
 The Pod Identity association gives only the `backend` service account access
 to the np DynamoDB table and the named secret. The AWS Secrets and Configuration
@@ -169,9 +172,9 @@ you explicitly delete it; deleting it removes np portfolio and quote data.
 
 ## Environment promotion plan
 
-Development is the local backend and its `dev` table. A reviewed `np.v*`
-release publishes an immutable ECR image and automatically rolls its digest
-into the existing np backend Deployment. Production will have its own table,
+Development is the local backend and its `dev` table. A reviewed `np.v*` tag
+push publishes an immutable Lambda image to ECR and, after stack setup, deploys
+it to the np Lambda functions. EKS remains a rollback path. Production will have its own table,
 `etf-portfolio-dashboard-api-keys-prod` secret, IAM role,
 cluster or runtime, and deployment configuration. Promoting an np-verified
 image to production should reuse the same image digest after review, without
