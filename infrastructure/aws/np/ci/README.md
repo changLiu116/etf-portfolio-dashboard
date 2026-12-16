@@ -3,7 +3,7 @@
 The GitHub Actions workflow uses OIDC to assume
 `arn:aws:iam::675474619679:role/etf-portfolio-dashboard-np-ecr-publisher`.
 This role is for image publication only; it cannot deploy to EKS or read
-Secrets Manager. The trust policy permits release tags beginning `np.v` from
+Secrets Manager. The trust policy permits pushes of tags beginning `np.v` from
 this repository. It uses GitHub's immutable owner and repository IDs because
 the repository was created after July 15, 2026.
 
@@ -30,10 +30,12 @@ and check that it includes `sts.amazonaws.com` as an audience. The role policy
 permits authentication to ECR and image writes only in the `np` repository.
 No long-lived AWS access key is required in GitHub.
 
-## EKS release deployment role
+## Legacy EKS deployment role
 
-After `publish_np` succeeds, the same `np.v*` release workflow assumes
-`etf-portfolio-dashboard-np-eks-deployer`. This separate role can describe
+The earlier EKS release workflow assumed
+`etf-portfolio-dashboard-np-eks-deployer`. The current tag-push workflow deploys
+Lambda and does not assume this role. The role remains for the EKS rollback
+path. It can describe
 only the np EKS cluster and the np backend ECR image. Its EKS access entry
 places it in the `np-release-deployers` Kubernetes group. The RoleBinding in
 `../eks/release-deployer-rbac.yaml` permits that group to get, patch, and
@@ -58,9 +60,9 @@ aws eks create-access-entry --region us-east-2 \
 kubectl apply -f infrastructure/aws/np/eks/release-deployer-rbac.yaml
 ```
 
-The workflow requires a versioned tag such as `np.v0.0.2` and updates the
-image of the existing backend Deployment by digest,
-waits up to five minutes for the rollout, and restores the previous image on
-failure. It does not apply infrastructure or Kubernetes configuration changes;
-those still require a reviewed, separate apply step. No AWS access key is
-stored in GitHub.
+The historical EKS deployment client accepts a versioned tag such as
+`np.v0.0.2`, updates the existing backend Deployment by digest, waits up to
+five minutes for the rollout, and restores the previous image on failure.
+The current Lambda tag-push workflow does not run this client. Infrastructure
+and Kubernetes configuration changes still require a reviewed, separate apply
+step. No AWS access key is stored in GitHub.
