@@ -46,11 +46,14 @@ Cognito only for local development; the np template fixes `APP_ENV=np`.
 ## Deployment sequence
 
 1. Review the template, current AWS bill and allowances, IAM, and costed W2
-   plan. Obtain authorization before creating resources or publishing a release.
-2. Merge the Lambda PR and publish a new `np.v*` GitHub Release from `main`.
-   The first release tests and pushes `${tag}-lambda` into the existing np ECR
-   repository; the Lambda and frontend jobs skip while their variables are
-   unset.
+   plan. Obtain authorization before creating resources or pushing a deployment tag.
+2. Merge the Lambda PR and workflow change into `main`, then push a new `np.v*`
+   tag pointing to a commit on `main` (`git fetch origin main`,
+   `git tag <next-tag> origin/main`, then
+   `git push origin refs/tags/<next-tag>`). The tag push starts the workflow;
+   creating a GitHub Release is optional. The first run tests and pushes
+   `${tag}-lambda` into the existing np ECR repository; the Lambda and frontend
+   jobs skip while their variables are unset.
 3. Resolve the ECR tag to its immutable digest. Create the
    `etf-dashboard-np-web` stack from `site-lambda.yaml` in `us-east-2` with
    that digest URI, the existing np secret ARN, a unique Cognito domain prefix,
@@ -79,9 +82,8 @@ Cognito only for local development; the np template fixes `APP_ENV=np`.
    verify `/api/health` and unauthenticated `/api/me` through its domain. The
    static home page and Cognito redirect. The initial release cannot rerun
    frontend publication because its jobs were skipped before the stack existed.
-   A subsequent release exercises automated Lambda and frontend deployment.
-   A push or bare tag does not trigger this workflow; release name and tag
-   must both start with `np.v`.
+   A subsequent new `np.v*` tag push exercises automated Lambda and frontend
+   deployment. Publishing or editing a GitHub Release does not trigger it.
 8. To test sign-in while `SignupEnabled=false`, create a temporary user with
    Cognito `AdminCreateUser`, then complete the required password-change flow
    on the hosted sign-in page. Confirm that public signup is unavailable.
