@@ -9,8 +9,14 @@
 - [x] Prepare per-account portfolio metadata and visitor-owned portfolio controls.
 - [ ] Add instrument names and returns when backend APIs support them.
 
-## np website setup (Lambda direction selected; design pending)
+## np website setup (Lambda direction selected; implementation in progress)
 
+- [x] After the portfolio CRUD PR merges, sync `main` into the Lambda branch
+      and isolate the intended Lambda/Cognito changes for the next PR.
+- [x] Verify Cognito with the Lambda adapter locally: a valid signed access
+      token reaches `/me` as the correct owner or visitor, while missing,
+      expired, wrong-client, and malformed tokens are rejected. Confirm local
+      `APP_ENV=local` remains an explicit development-only bypass.
 - [ ] Design and test the Lambda API adapter, HTTP API route, and scoped IAM.
 - [ ] Replace the prepared EKS/NLB website templates and release deployment
       steps with Lambda equivalents; do not deploy the old templates.
@@ -22,6 +28,10 @@
 - [ ] Retire the existing EKS resources only after Lambda cutover is verified.
 - [ ] Verify owner and visitor isolation, private Demo creation, 2-portfolio and
       20-ticker caps, seven-day expiry, and cleanup end to end.
+- [ ] Before closing the next development cycle, rerun the backend and frontend
+      suites, Lambda container smoke checks, portfolio CRUD regressions, and
+      deployment-tool checks; review the complete diff and record exact results
+      and any unverified live Cognito/AWS behavior in the W2 delivery report.
 
 ## Next: Stage 6 `np` deployment
 

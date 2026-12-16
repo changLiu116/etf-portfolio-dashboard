@@ -17,10 +17,10 @@ requiring a user to disclose position size.
 - Optional quantity and average cost; portfolio value and holding allocation
   only when the required quantities and usable same-currency quotes exist.
 - Local portfolio CRUD, Cognito authentication, private visitor Demo data,
-  visitor limits, and expiry logic are implemented on the current working
-  branch and still need stage acceptance and np end-to-end verification.
-- The backend runs in np EKS. The website and Cognito infrastructure are
-  prepared in code but are not yet live.
+  visitor limits, and expiry logic are merged to `main`. They still need np
+  end-to-end verification with real Cognito identities.
+- The backend runs in np EKS. Lambda/API Gateway and the website/Cognito
+  infrastructure are prepared on the W2 branch but are not yet live.
 
 ## Near-term outcomes
 

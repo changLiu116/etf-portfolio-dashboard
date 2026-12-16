@@ -49,6 +49,8 @@ def require_portfolio_user(
     if claims.get("token_use") != "access" or claims.get("client_id") != settings.cognito_app_client_id:
         raise HTTPException(status_code=401, detail="Invalid sign-in audience", headers={"WWW-Authenticate": "Bearer"})
     sub = claims["sub"]
+    if not isinstance(sub, str) or not sub.strip():
+        raise HTTPException(status_code=401, detail="Invalid sign-in subject", headers={"WWW-Authenticate": "Bearer"})
     return Principal(sub=sub, role="owner" if sub == settings.cognito_allowed_sub else "visitor")
 
 

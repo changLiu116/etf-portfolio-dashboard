@@ -1,0 +1,12 @@
+[run]
+branch = True
+relative_files = True
+source =
+    backend/app
+    infrastructure/aws/np/eks
+    infrastructure/aws/np/lambda_api
+omit =
+    */test_*.py
+
+[report]
+show_missing = True

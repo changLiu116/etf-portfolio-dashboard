@@ -61,6 +61,14 @@ in `documents/ROADMAP.md`.
 
 ## Stage W2 — Lambda-backed np website and end-to-end acceptance
 
+**Approved registration amendment (2026-12-16):** Prepare Cognito email
+self-registration, verification, and signup alerts, but keep
+`SignupEnabled=false` for the next np deployment. The website may be public
+and existing/admin-created accounts may sign in. Do not deploy the optional
+WAF stack. Activation and live verification of public self-registration are a
+later product decision; W2 acceptance must verify that new users cannot
+self-register while the switch is off.
+
 **Approved visual amendment (2026-12-10):** The owner selected 01A.1 for
 the existing frontend. Restyle Home, portfolio, holdings, auth, and dialogs
 with espresso and ivory, champagne-gold supporting text, and a restrained
@@ -81,25 +89,33 @@ remain separate.
   side effects, public exposure, and EKS retirement. Existing NLB/VPC-origin
   templates are superseded by the Lambda decision and must not be deployed.
 - **Implementation tasks:** Define Lambda packaging and API Gateway contract;
-  validate IAM and Cognito boundaries; prepare a costed change and rollback
-  plan; implement and test the API and cleanup adapters; configure np only
+  sync the merged portfolio CRUD work from `main`; verify Cognito access-token
+  handling through the local Lambda adapter, including valid and rejected
+  tokens; validate IAM and Cognito boundaries; prepare a costed change and
+  rollback plan; implement and test the API and cleanup adapters; configure np only
   after approval; publish a controlled `np.v*` release; verify owner/visitor
   isolation, quote calls, limits, cleanup, and billing.
-- **Acceptance criteria:** The approved np URL serves the frontend; sign-up
-  verification and sign-in work; unauthenticated API requests fail; owner and
+- **Acceptance criteria:** The approved np URL serves the frontend;
+  admin-created accounts can sign in, public self-registration stays disabled,
+  and the registration/verification/alert configuration is ready for a later
+  switch; unauthenticated API requests fail; owner and
   visitor data remain isolated; `/api/*` reaches Lambda; a release deploys
   the verified artifact; cleanup and cost controls are observable; rollback
   is tested or explicitly marked unverified before EKS retirement.
 - **Automated validation:** Backend pytest; Lambda/API integration tests;
+  local container checks for valid owner/visitor tokens and missing, expired,
+  wrong-client, and malformed tokens; portfolio CRUD regression tests;
   frontend build; template validation and least-privilege review; release
   workflow checks; scripted health/auth/API smoke checks against np.
-- **Manual verification:** Owner signs in, checks their portfolio, creates a
-  second visitor account, exercises Demo and quotas, confirms email flows,
+- **Manual verification:** Owner signs in, checks their portfolio, uses an
+  admin-created second visitor account, exercises Demo and quotas, confirms
+  the sign-in and temporary-password email flows and disabled public signup,
   checks responsive UI and browser console. Inspect AWS billing and live
   resources after the test.
 - **Expected deliverables:** np URL, redacted configuration inventory,
   screenshots, actual workflow run and artifact digest, cost notes, rollback
-  steps, W2 delivery report.
+  steps, W2 delivery report with an end-of-cycle verification matrix and
+  explicit local-versus-live results.
 - **Approval checkpoint:** User accepts the live np experience before W3.
 
 ## Stage W3 — Daily historical prices and charts

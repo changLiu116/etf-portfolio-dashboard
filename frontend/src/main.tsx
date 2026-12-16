@@ -25,7 +25,7 @@ function AuthGate() {
   }, []);
   if (state === "signed-in") return <App role={role} />;
   if (state === "checking") return <main className="auth-gate"><LoadingMark label="Checking your session" /></main>;
-  return <main className="auth-gate"><div className="auth-card"><h1>foliolo</h1><p>{state === "error" ? authConfigured ? "Sign-in could not be completed. Please try again." : "Sign-in is not configured for this deployment." : "Sign in or create an account to explore Foliolo. Visitor accounts expire after 7 days of inactivity."}</p>{authConfigured && <button className="auth-button" type="button" onClick={() => void signIn()}>Sign in / Sign up</button>}</div></main>;
+  return <main className="auth-gate"><div className="auth-card"><h1>foliolo</h1><p>{state === "error" ? authConfigured ? "Sign-in could not be completed. Please try again." : "Sign-in is not configured for this deployment." : "Sign in to explore Foliolo. Visitor accounts expire after 7 days of inactivity."}</p>{authConfigured && <button className="auth-button" type="button" onClick={() => void signIn()}>Sign in</button>}</div></main>;
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(<AuthGate />);

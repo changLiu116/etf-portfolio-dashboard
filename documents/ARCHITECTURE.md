@@ -1,9 +1,25 @@
 # Architecture
 
 The current np backend runs on EKS. On 2026-12-07 the product owner selected
-Lambda for the next np website stage. The EKS/NLB website templates below are
-prepared historical design and must not be deployed; W2 will replace them
-with a reviewed Lambda/API Gateway path before any cloud change.
+Lambda for the next np website stage. W2 prepares a Lambda/API Gateway API and
+CloudFront/S3 website in `infrastructure/aws/np/web/site-lambda.yaml`. No W2
+cloud resources are live. The EKS/NLB website templates and references below
+are historical design and must not be deployed.
+
+## W2 target path (prepared, not deployed)
+
+The browser downloads React assets from private S3 through CloudFront. Its
+same-origin `/api/*` requests reach API Gateway HTTP API and a Lambda image
+running FastAPI through Mangum. CloudFront removes `/api` and forwards the
+Cognito access token without caching API responses. Private FastAPI routes
+verify the token; API Gateway's direct endpoint uses the same checks. The API
+Lambda reads the np Twelve Data secret's `twelve_data_api_key` field and sets
+`TWELVE_DATA_API_KEY` inside the process. A separate scheduled Lambda handles
+visitor cleanup with table and Cognito permissions; its schedule starts off.
+`np.v*` published releases build and test a Lambda image, push it to ECR,
+then update the API and cleanup functions by digest after the stack exists.
+The first release bootstraps ECR; a second release exercises the full rollout.
+The website stays disabled until authorization and live acceptance checks.
 
 ## Current system
 
