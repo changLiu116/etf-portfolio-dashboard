@@ -22,6 +22,18 @@ def release_steps() -> tuple[str, str]:
 
 
 class FrontendReleaseGateTests(unittest.TestCase):
+    def test_np_tag_push_is_the_only_release_trigger(self):
+        text = WORKFLOW.read_text()
+        workflow = yaml.load(text, Loader=yaml.BaseLoader)
+        self.assertEqual(workflow["on"], {"push": {"tags": ["np.v*"]}})
+        self.assertNotIn("github.event.release", text)
+        for job in ("verify", "publish_np", "deploy_lambda_np"):
+            steps = workflow["jobs"][job]["steps"]
+            tag_steps = [step for step in steps if step.get("env", {}).get("RELEASE_TAG")]
+            self.assertEqual(len(tag_steps), 1, job)
+            self.assertEqual(tag_steps[0]["env"]["RELEASE_TAG"], "${{ github.ref_name }}")
+
+
     def test_cleanup_schedule_requires_verified_owner(self):
         template = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)
         conditions = template["Conditions"]
