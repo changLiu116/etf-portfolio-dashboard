@@ -20,11 +20,11 @@ with branch measurement enabled. Generated files stay out of Git:
 | `test-reports/backend-junit.xml` | Backend test results |
 | `test-reports/eks-tools.txt`, `lambda-tools.txt`, `web-tools.txt` | Deployment-tool and website release-gate test results |
 
-The `np.v*` release workflow uploads these files as the
+The `np.v*` tag-push workflow uploads these files as the
 `np-python-coverage` GitHub Actions artifact for 30 days and writes the
 coverage table to that workflow run's summary. A local worktree
 may include uncommitted Python files, so its percentage may differ from the
-report produced from the release commit. Coverage measures executed code
+report produced from the tagged commit. Coverage measures executed code
 paths; it does not establish live AWS, Cognito, or browser correctness.
 
 The frontend currently has a TypeScript check and production build through
