@@ -22,7 +22,7 @@ acceptance remains pending.
 | W3 daily history | Proposed | Provider cost and data semantics need review |
 | W4 production | Proposed | Architecture and cost need approval |
 
-## Repository audit
+## Repository audit (2026-12-15 snapshot)
 
 - Current review branch: `feat/np-lambda-hosting`, merged locally with
   `main` at `afa5423` for PR #11. Superseded EKS/NLB preparation remains
@@ -34,8 +34,9 @@ acceptance remains pending.
 - AWS: np ECR and EKS backend exist per repository documentation. The
   CloudFront/S3/Cognito website, private API origin, WAF, and visitor cleanup
   are prepared but not confirmed live by this audit.
-- CI: `.github/workflows/backend-np-ecr.yml` is release-triggered for `np.v*`;
-  PR #11 adds Lambda and frontend verification and publication steps.
+- CI: At this audit, `.github/workflows/backend-np-ecr.yml` was triggered by
+  published `np.v*` releases. PR #11 subsequently merged the Lambda and
+  frontend jobs; PR #13 changes the trigger to new tag pushes.
 - Data limits: Twelve Data quote coverage and CAD/FX support remain limited.
   Historical daily prices are planned, not implemented.
 
@@ -219,9 +220,9 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   explicit confirmation required before creating resources that incur new
   charges. The itemized plan is in `docs/W2-np-deployment-approval.md`.
   The optional WAF template also passed CloudFormation `ValidateTemplate`.
-  PR #11 still needs review/merge, followed by a published `np.v*`
-  release from `main`, disabled-site stack bootstrap, private frontend upload,
-  and controlled public browser acceptance. No new release has been published.
+  At this review point, PR #11 and the first Lambda image release were pending.
+  Both have since completed; the disabled-site stack bootstrap, private
+  frontend upload, and controlled public browser acceptance remain.
 
 ## 2026-12-16 registration decision
 
@@ -266,8 +267,11 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
 - The owner requested a tag-push trigger for future np deployments. The workflow
   now listens for pushes of `np.v*` tags and uses `github.ref_name` for image and
   deployment inputs. The main-ancestry gate and tag-scoped AWS OIDC trust remain.
-  Local validation: 11 web tests passed, including actual malformed-tag and
-  main-ancestry shell checks plus a frontend dependency graph check. Operator
+  Local validation: `backend/.venv/bin/python -m unittest discover -s
+  /private/tmp/foliolo-tag-trigger-review/infrastructure/aws/np/web -p
+  'test_*.py' -v` passed 11 web tests against the PR workflow and current main
+  template, including malformed-tag and actual main-ancestry shell checks plus
+  a frontend dependency graph check. Operator
   runbooks now use the new tag-push flow; historical EKS notes are identified.
   Live tag-push verification awaits merge and a fresh tag; the existing tag
   does not replay when the workflow changes.
