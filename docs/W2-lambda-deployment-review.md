@@ -151,3 +151,16 @@ complete W2 but requires a concrete charge review and confirmation before
 creating paid resources. Stack creation, release publication, public access,
 real email sign-up, browser login, and EKS retirement therefore remain
 unverified or pending their respective gates.
+
+## 2026-12-16 registration decision
+
+The owner chose to deploy the next np website with public self-registration
+disabled and without the optional WAF stack. Admin-created users can sign in.
+The `SignupEnabled` parameter defaults to `false`, and the Cognito user pool
+permits only admin-created users while it remains false. The email
+verification and post-confirmation alert configuration stays prepared for a
+later registration decision. The next live acceptance will confirm that the
+public registration path is closed; email self-registration and alert delivery
+are deferred. The separate WAF charge is excluded from this deployment.
+The local registration-default and signup-alert tests passed in the updated
+coverage run (50 backend, 7 EKS, 4 Lambda, 6 web; 72% Python coverage).

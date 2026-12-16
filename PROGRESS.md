@@ -186,10 +186,10 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   and AWS CloudFormation `ValidateTemplate` passed. AWS identity was confirmed
   for account `675474619679`; no resources were created in this check.
 - The user authorized preparing, pushing, releasing `np.v0.0.3`, and np
-  testing. A choice between temporary admin-created test users and public
-  email self-registration is pending; self-registration remains disabled
-  until that choice is resolved. The PR must merge to `main` before a release
-  can pass its ancestry gate. Live sign-in remains unverified.
+  testing. The owner later chose temporary admin-created test users for the
+  next np cycle; self-registration remains disabled. The PR must merge to
+  `main` before a release can pass its ancestry gate. Live sign-in remains
+  unverified.
 
 ## 2026-12-15 joint np preparation
 
@@ -220,6 +220,21 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   PR #11 still needs review/merge, followed by a published `np.v*`
   release from `main`, disabled-site stack bootstrap, private frontend upload,
   and controlled public browser acceptance. No new release has been published.
+
+## 2026-12-16 registration decision
+
+- For the next np deployment, the owner chose `SignupEnabled=false` and no
+  WAF. Admin-created accounts can sign in and exercise owner/visitor flows;
+  public email self-registration stays unavailable. Cognito verification and
+  the pool-scoped signup-alert trigger remain prepared for later activation.
+  W2 acceptance now checks that registration is blocked. The later public
+  signup decision, abuse controls, and live verification remain separate.
+- Updated the W2 plan, deployment runbook, cost request, and a structural
+  test that asserts registration defaults off and its trigger is opt-in. The
+  signup-alert test checks owner-email suppression and visitor notification.
+  `bash scripts/test_coverage.sh` passed (50 backend, 7 EKS, 4 Lambda, 6 web;
+  72% combined Python coverage). No cloud resource or release was changed by
+  this decision.
 
 ## Decisions and constraints carried forward
 

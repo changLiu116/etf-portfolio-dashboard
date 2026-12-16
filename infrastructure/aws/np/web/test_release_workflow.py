@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import yaml
 
@@ -22,14 +23,38 @@ def release_steps() -> tuple[str, str]:
 
 class FrontendReleaseGateTests(unittest.TestCase):
     def test_signup_trigger_is_opt_in_and_permission_is_pool_scoped(self):
-        resources = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)["Resources"]
+        template = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(template["Parameters"]["SignupEnabled"]["Default"], "false")
+        resources = template["Resources"]
         pool = resources["UserPool"]
         permission = resources["CognitoInvokeAlertPermission"]
         self.assertNotIn("DependsOn", pool)
+        self.assertEqual(pool["Properties"]["AdminCreateUserConfig"]["AllowAdminCreateUserOnly"], [
+            "EnableSignups", "false", "true"
+        ])
         self.assertEqual(pool["Properties"]["LambdaConfig"], [
             "EnableSignups", {"PostConfirmation": "SignupAlertFunction.Arn"}, "AWS::NoValue"
         ])
         self.assertEqual(permission["Properties"]["SourceArn"], "UserPool.Arn")
+
+    def test_signup_alert_notifies_only_for_another_email(self):
+        template = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)
+        code = template["Resources"]["SignupAlertFunction"]["Properties"]["Code"]["ZipFile"]
+        namespace: dict = {}
+        exec(code, namespace)
+        sns = Mock()
+        with patch("boto3.client", return_value=sns), patch.dict(os.environ, {
+            "OWNER_EMAIL": "Owner@Example.com", "TOPIC_ARN": "test-topic"
+        }):
+            owner = {"request": {"userAttributes": {"email": "owner@example.com"}}}
+            visitor = {"request": {"userAttributes": {"email": "visitor@example.com"}}}
+            self.assertIs(namespace["handler"](owner, None), owner)
+            sns.publish.assert_not_called()
+            self.assertIs(namespace["handler"](visitor, None), visitor)
+            sns.publish.assert_called_once_with(
+                TopicArn="test-topic", Subject="New Foliolo np signup",
+                Message="A different email confirmed a Foliolo np account: visitor@example.com",
+            )
 
     def test_bootstrap_refuses_enabled_distribution_before_build_or_upload(self):
         with tempfile.TemporaryDirectory() as directory:

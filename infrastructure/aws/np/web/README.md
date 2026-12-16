@@ -6,8 +6,9 @@ visitor-cleanup schedule start disabled. Creating paid AWS resources and
 enabling public access require a separate, reviewed authorization.
 
 `site.yaml` and the EKS/NLB files are superseded historical work. Deploy only
-`site-lambda.yaml` after review. `signup-waf.yaml` is optional and separately
-billed.
+`site-lambda.yaml` after review. For the next np deployment, keep
+`SignupEnabled=false` and do not deploy `signup-waf.yaml`. The registration
+configuration remains prepared for a later approval.
 
 ## Request path
 
@@ -83,10 +84,9 @@ Cognito only for local development; the np template fixes `APP_ENV=np`.
    must both start with `np.v`.
 8. To test sign-in while `SignupEnabled=false`, create a temporary user with
    Cognito `AdminCreateUser`, then complete the required password-change flow
-   on the hosted sign-in page. This does not test email self-registration or
-   confirmation. After separate authorization for registration, set
-   `SignupEnabled=true` and test that flow too.
-   Verify email confirmation, browser sign-in, `/api/*`, owner and visitor isolation,
+   on the hosted sign-in page. Confirm that public signup is unavailable.
+   Email self-registration and confirmation are deferred to a later decision.
+   Verify browser sign-in, `/api/*`, owner and visitor isolation,
    portfolio CRUD, visitor limits, and missing/invalid token responses. Set
    `OwnerSub` to the confirmed owner's Cognito subject, then confirm their
    legacy portfolio. Until then that account is treated as a visitor.
@@ -94,6 +94,10 @@ Cognito only for local development; the np template fixes `APP_ENV=np`.
    and tombstones before enabling `CleanupEnabled`. Verify the daily schedule
    and costs. Retire EKS only after the Lambda cutover and rollback are
    accepted separately.
+
+The later public-registration switch changes `SignupEnabled` to `true`, which
+allows self-registration and attaches the pool-scoped post-confirmation alert
+trigger. Review its abuse controls and incremental charges at that time.
 
 If live checks fail, disable CloudFront and restore the prior Lambda image
 digest. Do not delete account data during rollback.
