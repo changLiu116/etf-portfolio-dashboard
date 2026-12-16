@@ -16,7 +16,7 @@ verify the token; API Gateway's direct endpoint uses the same checks. The API
 Lambda reads the np Twelve Data secret's `twelve_data_api_key` field and sets
 `TWELVE_DATA_API_KEY` inside the process. A separate scheduled Lambda handles
 visitor cleanup with table and Cognito permissions; its schedule starts off.
-`np.v*` published releases build and test a Lambda image, push it to ECR,
+New `np.v*` tag pushes build and test a Lambda image, push it to ECR,
 then update the API and cleanup functions by digest after the stack exists.
 The first release bootstraps ECR; a second release exercises the full rollout.
 The website stays disabled until authorization and live acceptance checks.
@@ -156,11 +156,9 @@ digest before deployment. The `np.v0.0.1` image is running in np EKS.
 
 ## Backend CI and image publishing
 
-GitHub Actions runs backend Python tests only for published GitHub Releases
-whose name and tag both start with `np.v`. Publishing such a release runs
-tests, builds and smoke-tests a `linux/amd64` image,
-and, if the release commit is on `main`, publishes it tagged with the release
-tag. GitHub OIDC gives the publishing job temporary AWS credentials. Its IAM
+GitHub Actions runs backend Python tests on pushes of `np.v*` tags. A tag
+push runs tests, builds and smoke-tests a `linux/amd64` image, and, if the
+tagged commit is on `main`, publishes the image with that tag. GitHub OIDC gives the publishing job temporary AWS credentials. Its IAM
 role trusts only this repository's `np.v*` tags and can write only to the
 `np` repository. The trust and permission policies are versioned in
 `infrastructure/aws/np/ci/`; the `np.v0.0.1` release completed successfully.
