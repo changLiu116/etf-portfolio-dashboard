@@ -1,7 +1,8 @@
-"""Exercise the release workflow's CloudFront gate without AWS access."""
+"""Exercise np tag deployment gates without AWS access."""
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,6 +34,93 @@ class FrontendReleaseGateTests(unittest.TestCase):
             self.assertEqual(len(tag_steps), 1, job)
             self.assertEqual(tag_steps[0]["env"]["RELEASE_TAG"], "${{ github.ref_name }}")
 
+
+    def test_tag_validation_rejects_malformed_names(self):
+        workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
+        steps = workflow["jobs"]["verify"]["steps"]
+        command = next(step["run"] for step in steps if step.get("name") == "Validate np tag")
+        for tag in ("np.v0.0.4", "np.v1.2.3-rc1"):
+            with self.subTest(tag=tag):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", command], env=os.environ | {
+                        "RELEASE_TAG": tag,
+                        "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+                    },
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+        for tag in ("np.v0.0", "np.vfoo", "np.v1.2.3/extra", "prod.v1.2.3"):
+            with self.subTest(tag=tag):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", command], env=os.environ | {
+                        "RELEASE_TAG": tag,
+                        "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+                    },
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+
+    def test_tagged_commit_must_be_on_main(self):
+        workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
+        steps = workflow["jobs"]["verify"]["steps"]
+        command = next(
+            step["run"] for step in steps
+            if step.get("name") == "Confirm tagged commit is on main"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            remote = root / "remote.git"
+            checkout = root / "checkout"
+
+            def git(*args: str):
+                subprocess.run(
+                    ["git", *args], cwd=root, capture_output=True, text=True, check=True,
+                )
+
+            git("init", "--bare", str(remote))
+            git("init", "-b", "main", str(checkout))
+
+            def worktree_git(*args: str):
+                subprocess.run(
+                    ["git", *args], cwd=checkout, capture_output=True,
+                    text=True, check=True,
+                )
+
+            worktree_git("config", "user.name", "Test User")
+            worktree_git("config", "user.email", "test@example.com")
+            (checkout / "file.txt").write_text("main")
+            worktree_git("add", "file.txt")
+            worktree_git("commit", "-m", "main")
+            worktree_git("remote", "add", "origin", str(remote))
+            worktree_git("push", "-u", "origin", "main")
+
+            accepted = subprocess.run(
+                ["bash", "-e", "-c", command], cwd=checkout,
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+
+            worktree_git("checkout", "-b", "off-main")
+            (checkout / "file.txt").write_text("other")
+            worktree_git("add", "file.txt")
+            worktree_git("commit", "-m", "off main")
+            rejected = subprocess.run(
+                ["bash", "-e", "-c", command], cwd=checkout,
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+
+    def test_frontend_waits_for_verified_lambda_deployment(self):
+        workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
+        jobs = workflow["jobs"]
+        self.assertEqual(jobs["publish_np"]["needs"], "verify")
+        self.assertEqual(jobs["deploy_lambda_np"]["needs"], "publish_np")
+        self.assertEqual(
+            jobs["publish_frontend_np"]["needs"], ["verify", "deploy_lambda_np"]
+        )
+        self.assertIn("vars.NP_LAMBDA_API_FUNCTION", jobs["deploy_lambda_np"]["if"])
+        self.assertIn("vars.NP_CLOUDFRONT_DISTRIBUTION_ID", jobs["publish_frontend_np"]["if"])
+        self.assertNotIn("always()", jobs["publish_frontend_np"]["if"])
 
     def test_cleanup_schedule_requires_verified_owner(self):
         template = yaml.load(SITE_TEMPLATE.read_text(), Loader=yaml.BaseLoader)
