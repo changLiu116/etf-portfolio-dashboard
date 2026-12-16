@@ -21,7 +21,7 @@ new requirements change its assumptions.
 | Defer historical prices to Phase 2 | Finish the current latest-quote integration and proceed to backend containerization. |
 | `us-east-2` for the development table | The current AWS Free Plan project is assigned to that region. |
 | Private `np` ECR repository with immutable commit tags | Keeps the first AWS image separate from production and makes deployed artifacts identifiable. |
-| Run backend CI and publish `np` images only from `np.v*` GitHub Releases | Tests, image build, and ECR publication remain explicit release actions. GitHub OIDC will grant short-lived, tag-scoped credentials without storing an AWS access key in GitHub. |
+| Run np CI and deployment on pushes of new `np.v*` tags | A tag push starts tests, image publication, and eligible np deployment without manually writing a GitHub Release. The tagged commit must be on `main`; GitHub OIDC grants short-lived, tag-scoped credentials without storing an AWS access key in GitHub. |
 | Roll a published `np.v*` image into EKS after ECR publication | A separate OIDC role and Kubernetes group can patch only the existing backend Deployment. A failed rollout restores its previous image; infrastructure changes stay separately reviewed. |
 | Move the np API to Lambda with API Gateway for W2 | Avoid an additional NLB and keep the release-triggered artifact path. Retain EKS until the Lambda API and website pass live acceptance; this supersedes the proposed EKS/NLB website route. |
 | Temporary AWS Console login credentials | Avoids long-lived access keys in source code or Git. |
