@@ -277,27 +277,30 @@ also published a verified image to ECR and is running in np EKS.
 ### Automatic `np` image publishing and deployment
 
 The GitHub Actions workflow in `.github/workflows/backend-np-ecr.yml` runs
-only when a GitHub Release is published. For a future release, choose a
-commit already on `main`, give both the release name and tag an `np.v` prefix
-and use a versioned tag such as `np.v0.0.2`,
-then click **Publish release**. On `main` today, the workflow publishes a
-tested backend image and updates the EKS Deployment. The W2 branch prepares
-a replacement workflow that builds a Lambda image tagged `${release}-lambda`,
-checks the API through the local Lambda runtime, and updates the API and
-cleanup Lambda functions by immutable digest once the np stack exists. It
-restores their prior image URIs if the API check fails. The website upload
-then follows the verified API deployment. For releases whose name or tag does
-not begin `np.v`, GitHub may show a workflow run with skipped jobs; no tests,
-build, ECR publication, or deployment run.
+when a new `np.v*` tag is pushed. Use an unused version and tag a commit
+already on `main`:
+
+```bash
+np_tag=np.v0.0.4  # replace with the next unused version
+git fetch origin main
+git tag "$np_tag" origin/main
+git push origin "refs/tags/$np_tag"
+```
+
+No GitHub Release needs to be written or published. The workflow validates the
+tag and its main ancestry, runs tests, builds and smoke-tests the Lambda image,
+and publishes `${np_tag}-lambda` to ECR. Once the np stack variables exist, it
+updates the API and cleanup Lambda functions by immutable digest and publishes
+the frontend only after the Lambda deployment and CloudFront API check pass.
+The first `np.v0.0.3` run published the image; its Lambda and frontend jobs
+skipped because those variables were not yet configured. The existing EKS
+backend remains available during the Lambda cutover.
 
 The AWS OIDC trust and ECR permission policies are versioned under
 `infrastructure/aws/np/ci/`. The trust policy permits only this repository's
-`np.v*` tags. The publishing role can push only to the `np` ECR repository;
-the current deployment role can update only the existing backend Deployment in
-the np namespace and cannot read its Kubernetes Secret. The W2 stack would
-create separate scoped Lambda and frontend publisher roles. The AWS OIDC
-provider and existing roles have been created. The `np.v0.0.1` release was
-verified in ECR. No long-lived AWS access key is stored in GitHub.
+`np.v*` tags. The ECR role can push only to the np repository; the website
+stack defines separate scoped Lambda and frontend publisher roles. No
+long-lived AWS access key is stored in GitHub.
 
 ### Stage 6 `np` runtime
 
