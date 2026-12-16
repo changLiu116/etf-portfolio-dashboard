@@ -1,8 +1,8 @@
 # W2 np deployment cost and execution approval
 
 Updated: 2026-12-16. Region: `us-east-2`. Account: `675474619679`.
-Status: ready for product-owner cost confirmation; no new np website resources
-have been created.
+Status: the `np.v0.0.3` image was published to ECR; no np website stack
+resources have been created.
 
 ## What the first deployment creates
 
@@ -11,8 +11,8 @@ a disabled CloudFront distribution and two CloudFront Functions; an HTTP API;
 API and visitor-cleanup Lambda functions; a Cognito user pool, client, and
 managed login domain; an SNS topic and email subscription; a signup-alert
 Lambda; IAM roles; and 14-day CloudWatch log groups. It reuses the existing
-np DynamoDB table, Twelve Data secret, and ECR repository. The first release
-adds one immutable Lambda image to ECR. The EKS cluster remains running until
+np DynamoDB table, Twelve Data secret, and ECR repository. The first
+`np.v0.0.3` run added one immutable Lambda image to ECR. The EKS cluster remains running until
 a separate cutover decision, so its existing charges continue meanwhile.
 
 The next np deployment keeps `SignupEnabled=false`. Cognito sign-in works for
@@ -55,18 +55,18 @@ Current AWS pricing sources: [Lambda](https://aws.amazon.com/lambda/pricing/),
 [WAF pricing](https://aws.amazon.com/waf/pricing/) is excluded from this
 approval request.
 
-## Execution after cost confirmation and PR merge
+## Execution after the first image publication
 
-1. Confirm the bill and the existing np EKS rollback path. Merge PR #11 to
-   `main` after review. Publish `np.v0.0.3` from that merge commit; the first
-   release tests and pushes the Lambda image while website jobs skip.
+1. Confirm the bill and the existing np EKS rollback path. PR #11 is merged;
+   the `np.v0.0.3` release already tested and pushed the Lambda image to ECR.
+   Its website jobs skipped because the stack variables were not configured.
 2. Create `etf-dashboard-np-web` with the immutable image digest and the
    existing secret ARN, with site, signup, and cleanup disabled. Set the
    runtime Cognito client ID from the stack output. Verify direct API
    `/health` 200 and unauthenticated `/me` 401.
 3. Build and upload the Cognito-configured frontend privately using
    `bootstrap_frontend.sh` while CloudFront is disabled. Configure the
-   release variables from stack outputs.
+   deployment variables from stack outputs.
 4. Enable CloudFront for the controlled np test with `SignupEnabled=false`.
    Verify the 01A.1 homepage,
    responsive layout, loading and error states, `/api/health` 200 and
@@ -75,8 +75,9 @@ approval request.
    owner subject.
 5. Test visitor quotas, quote access, and portfolio CRUD. Test cleanup once
    with disposable expired accounts before enabling its daily schedule.
-   Publish a later `np.v*` release to exercise automated Lambda and frontend
-   publication together.
+   After the tag-push workflow change is merged, push a **new** `np.v*` tag
+   from `main` to exercise automated Lambda and frontend publication together.
+   Editing or publishing a GitHub Release does not trigger that workflow.
 6. Record artifact digest, browser evidence without private holdings, live
    costs, and rollback. Keep EKS until Lambda operation and rollback are
    accepted; its retirement is a separate decision.
