@@ -3,7 +3,7 @@
 Date: 2026-12-08. Status: local implementation under review. No Lambda API,
 HTTP API, Cognito pool, S3 site, or CloudFront distribution has been created.
 The existing np EKS backend remains running. This report is preparation, not
-authorization to create resources, publish a release, or expose the site.
+authorization to create resources, push a deployment tag, or expose the site.
 
 ## Proposed change
 
@@ -106,20 +106,20 @@ upload and prints a SHA-256 digest over the built files and paths.
 ## Deployment and rollback gates
 
 1. Finish local review and tests; prepare the PR. Confirm IAM resource scope,
-   no secret values in Git or image, and release-only workflow behavior.
-2. Obtain the product owner's approval for paid resources, release publication,
+   no secret values in Git or image, and tag-push-only workflow behavior.
+2. Obtain the product owner's approval for paid resources, tag publication,
    and eventual public exposure. Check billing and cost alerts.
-3. Publish a first `np.v*` release to create the immutable Lambda image in
+3. Push a new `np.v*` tag from `main` to create the immutable Lambda image in
    existing ECR. Deploy `site-lambda.yaml` with the image digest, existing
    secret ARN, and disabled site/signups/cleanup. Wire stack outputs to GitHub vars.
 4. Upload the first Cognito-configured React build to the private S3 bucket
    using `bootstrap_frontend.sh` while CloudFront is disabled. This one-time
-   bootstrap lets the first `np.v0.0.3` release supply the Lambda image and
-   the initial site without requiring a second release.
+   bootstrap lets the first `np.v0.0.3` tag supply the Lambda image and
+   the initial site without requiring a second tag.
 5. Enable CloudFront and verify the site, `/api/health` 200, and unauthenticated
    `/api/me` 401. With sign-up disabled, an admin-created temporary Cognito
    user can test hosted sign-in and the required password change. A later
-   `np.v*` release exercises automated Lambda and frontend deployment.
+   new `np.v*` tag push exercises automated Lambda and frontend deployment.
 6. With separate registration approval, enable sign-up; verify real email
    confirmation, Cognito login, owner/visitor isolation, portfolio CRUD,
    provider access, quotas, responsive UI, and alert delivery. Configure the
