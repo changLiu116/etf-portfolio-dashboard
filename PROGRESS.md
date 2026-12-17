@@ -276,6 +276,32 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   Live tag-push verification awaits merge and a fresh tag; the existing tag
   does not replay when the workflow changes.
 
+## 2026-12-17 np website deployment attempt
+
+- The owner authorized completing the np website setup and chose to keep the
+  planned CloudFront architecture. AWS login succeeded for account
+  `675474619679`. The `np.v0.0.3-lambda` image exists in ECR at digest
+  `sha256:bb1ba8ef29e1d20c7cc821bfe0c9516066d7fb5dd9cb6f52883f5055099aaa2b`.
+- CloudFormation `ValidateTemplate` accepted the published tag's
+  `infrastructure/aws/np/web/site-lambda.yaml`. An attempted
+  `aws cloudformation deploy` of `etf-dashboard-np-web` in `us-east-2`
+  used `SiteEnabled=false`, `SignupEnabled=false`, and
+  `CleanupEnabled=false`. `SiteDistribution` failed with CloudFront 403:
+  "Your account must be verified before you can add new CloudFront resources."
+  The stack rolled back and its `ROLLBACK_COMPLETE` record was deleted;
+  `aws cloudformation wait stack-delete-complete` succeeded.
+- Read-only CloudFront inventory returned no existing distribution. No np
+  website URL, Cognito pool, or Lambda stack is live from this attempt.
+  `npm ci` and `npm run build` passed in an isolated checkout of
+  `np.v0.0.3`; no frontend assets were uploaded.
+- Next action: the owner opens an AWS Account and billing support case for
+  CloudFront account verification. After AWS clears the restriction, rerun
+  the disabled-site stack deployment, set `RuntimeClientId`, verify direct
+  API health/auth, upload the Cognito-configured frontend privately, set
+  GitHub `NP_*` variables, enable CloudFront with signup disabled, and
+  verify the public site and API. PR #13's tag-push trigger is still pending
+  merge and requires a new tag for automated future deployments.
+
 ## Decisions and constraints carried forward
 
 - The user approves each stage after receiving a delivery report; approval
@@ -297,9 +323,9 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
 - Existing owner-created portfolios with more than 48 holdings cannot be
   deleted in one DynamoDB transaction; the API now tells users to remove some
   holdings first.
-- W2 needs explicit confirmation of the reviewed incremental AWS charges
-  before stack creation; local tests cannot prove Cognito, CloudFront, or
-  visitor cleanup in np.
+- W2 website setup is blocked by AWS CloudFront account verification. The
+  failed stack rolled back and was removed; Cognito, CloudFront, and visitor
+  cleanup still need live np checks.
 - GKE comparison remains open in the historical Stage 6 roadmap; W2 will
   evaluate whether it affects the hosting decision.
 - Production and historical data have no approved implementation stage yet.
