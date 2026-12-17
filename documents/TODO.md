@@ -23,8 +23,8 @@
 - [ ] Design scheduled Lambda visitor cleanup and failure handling.
 - [ ] Create a disabled CloudFront/S3/Cognito/SNS stack after cost and security
       review; confirm the owner's SNS email subscription.
-- [ ] Configure Cognito and release variables, publish a controlled `np.v*`
-      release, and verify auth and website artifacts before enabling the site.
+- [ ] Configure Cognito and deployment variables, push a new `np.v*` tag
+      from `main`, and verify auth and website artifacts before enabling the site.
 - [ ] Retire the existing EKS resources only after Lambda cutover is verified.
 - [ ] Verify owner and visitor isolation, private Demo creation, 2-portfolio and
       20-ticker caps, seven-day expiry, and cleanup end to end.
@@ -51,7 +51,7 @@
 - [x] Merge the release workflow to `main`.
 - [x] Publish `np.v0.0.1` from `main` and verify its first OIDC-backed ECR push.
 - [x] Add EKS rollout automation after the `np` deployment is configured.
-- [x] Verify the automated rollout with the next published `np.v*` release.
+- [x] Verify the earlier EKS automated rollout with `np.v0.0.2`.
 
 ## Completed: Stage 5 ECR
 

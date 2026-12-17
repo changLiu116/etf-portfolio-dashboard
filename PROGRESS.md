@@ -1,6 +1,6 @@
 # Development progress
 
-Updated: 2026-12-15 (Asia/Shanghai). This file records the current working
+Updated: 2026-12-16 (Asia/Shanghai). This file records the current working
 state. Historical stage detail remains in `documents/ROADMAP.md` and
 `documents/CHANGELOG.md`.
 
@@ -8,9 +8,11 @@ state. Historical stage detail remains in `documents/ROADMAP.md` and
 
 The owner accepted the 01A.1 editorial UI and revised loader, and merged PR
 #12 into `main` on 2026-12-15. The port-8000 API error copy is development-only;
-the production bundle omits it. PR #11 prepares Lambda hosting and is being
-synced with the merged UI. No new np release has been published. W2 Lambda and
-np end-to-end acceptance remain pending.
+the production bundle omits it. PR #11 merged to `main`. The owner published
+`np.v0.0.3` on 2026-12-16: Actions run 49784432989 passed verification and
+published the Lambda image to ECR. Lambda and frontend deployment jobs skipped
+because their required repository variables are unset. W2 np end-to-end
+acceptance remains pending.
 
 | Stage | State | Evidence / next decision |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ np end-to-end acceptance remain pending.
 | W3 daily history | Proposed | Provider cost and data semantics need review |
 | W4 production | Proposed | Architecture and cost need approval |
 
-## Repository audit
+## Repository audit (2026-12-15 snapshot)
 
 - Current review branch: `feat/np-lambda-hosting`, merged locally with
   `main` at `afa5423` for PR #11. Superseded EKS/NLB preparation remains
@@ -32,8 +34,9 @@ np end-to-end acceptance remain pending.
 - AWS: np ECR and EKS backend exist per repository documentation. The
   CloudFront/S3/Cognito website, private API origin, WAF, and visitor cleanup
   are prepared but not confirmed live by this audit.
-- CI: `.github/workflows/backend-np-ecr.yml` is release-triggered for `np.v*`;
-  PR #11 adds Lambda and frontend verification and publication steps.
+- CI: At this audit, `.github/workflows/backend-np-ecr.yml` was triggered by
+  published `np.v*` releases. PR #11 subsequently merged the Lambda and
+  frontend jobs; PR #13 changes the trigger to new tag pushes.
 - Data limits: Twelve Data quote coverage and CAD/FX support remain limited.
   Historical daily prices are planned, not implemented.
 
@@ -217,9 +220,9 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   explicit confirmation required before creating resources that incur new
   charges. The itemized plan is in `docs/W2-np-deployment-approval.md`.
   The optional WAF template also passed CloudFormation `ValidateTemplate`.
-  PR #11 still needs review/merge, followed by a published `np.v*`
-  release from `main`, disabled-site stack bootstrap, private frontend upload,
-  and controlled public browser acceptance. No new release has been published.
+  At this review point, PR #11 and the first Lambda image release were pending.
+  Both have since completed; the disabled-site stack bootstrap, private
+  frontend upload, and controlled public browser acceptance remain.
 
 ## 2026-12-16 registration decision
 
@@ -254,13 +257,58 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
   `./backend[dev]` and passed all 7 web tests without an extra PyYAML install.
   Final PR publication is in progress.
 
+## 2026-12-16 release trigger correction
+
+- The owner's published `np.v0.0.3` release triggered Actions run 49784432989
+  on commit `16daa998`; `verify` and `publish_np` succeeded. `deploy_lambda_np`
+  and `publish_frontend_np` skipped because the np stack output variables were
+  not configured. A successful workflow run here proves ECR publication, not
+  Lambda or website availability.
+- The owner requested a tag-push trigger for future np deployments. The workflow
+  now listens for pushes of `np.v*` tags and uses `github.ref_name` for image and
+  deployment inputs. The main-ancestry gate and tag-scoped AWS OIDC trust remain.
+  Local validation: `backend/.venv/bin/python -m unittest discover -s
+  /private/tmp/foliolo-tag-trigger-review/infrastructure/aws/np/web -p
+  'test_*.py' -v` passed 11 web tests against the PR workflow and current main
+  template, including malformed-tag and actual main-ancestry shell checks plus
+  a frontend dependency graph check. Operator
+  runbooks now use the new tag-push flow; historical EKS notes are identified.
+  Live tag-push verification awaits merge and a fresh tag; the existing tag
+  does not replay when the workflow changes.
+
+## 2026-12-17 np website deployment attempt
+
+- The owner authorized completing the np website setup and chose to keep the
+  planned CloudFront architecture. AWS login succeeded for account
+  `675474619679`. The `np.v0.0.3-lambda` image exists in ECR at digest
+  `sha256:bb1ba8ef29e1d20c7cc821bfe0c9516066d7fb5dd9cb6f52883f5055099aaa2b`.
+- CloudFormation `ValidateTemplate` accepted the published tag's
+  `infrastructure/aws/np/web/site-lambda.yaml`. An attempted
+  `aws cloudformation deploy` of `etf-dashboard-np-web` in `us-east-2`
+  used `SiteEnabled=false`, `SignupEnabled=false`, and
+  `CleanupEnabled=false`. `SiteDistribution` failed with CloudFront 403:
+  "Your account must be verified before you can add new CloudFront resources."
+  The stack rolled back and its `ROLLBACK_COMPLETE` record was deleted;
+  `aws cloudformation wait stack-delete-complete` succeeded.
+- Read-only CloudFront inventory returned no existing distribution. No np
+  website URL, Cognito pool, or Lambda stack is live from this attempt.
+  `npm ci` and `npm run build` passed in an isolated checkout of
+  `np.v0.0.3`; no frontend assets were uploaded.
+- Next action: the owner opens an AWS Account and billing support case for
+  CloudFront account verification. After AWS clears the restriction, rerun
+  the disabled-site stack deployment, set `RuntimeClientId`, verify direct
+  API health/auth, upload the Cognito-configured frontend privately, set
+  GitHub `NP_*` variables, enable CloudFront with signup disabled, and
+  verify the public site and API. PR #13's tag-push trigger is still pending
+  merge and requires a new tag for automated future deployments.
+
 ## Decisions and constraints carried forward
 
 - The user approves each stage after receiving a delivery report; approval
   does not roll forward automatically.
-- Backend images and np deployment are triggered by a published `np.v*`
-  GitHub Release under the existing workflow. A bare tag or push does not
-  trigger publication.
+- After this workflow change merges to `main`, pushes of new `np.v*` tags
+  trigger np verification and eligible deployment. Creating or editing a
+  GitHub Release is optional and does not trigger the workflow.
 - Owner and visitor data should be isolated by account/portfolio IDs. The
   visitor target is a private Demo portfolio, up to two portfolios, 20 tickers
   per portfolio, and seven-day inactivity expiry.
@@ -275,9 +323,9 @@ browser acceptance, np deployment, or AWS auth in a live user pool.
 - Existing owner-created portfolios with more than 48 holdings cannot be
   deleted in one DynamoDB transaction; the API now tells users to remove some
   holdings first.
-- W2 needs explicit confirmation of the reviewed incremental AWS charges
-  before stack creation; local tests cannot prove Cognito, CloudFront, or
-  visitor cleanup in np.
+- W2 website setup is blocked by AWS CloudFront account verification. The
+  failed stack rolled back and was removed; Cognito, CloudFront, and visitor
+  cleanup still need live np checks.
 - GKE comparison remains open in the historical Stage 6 roadmap; W2 will
   evaluate whether it affects the hosting decision.
 - Production and historical data have no approved implementation stage yet.
